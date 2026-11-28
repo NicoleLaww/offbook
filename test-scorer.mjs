@@ -87,6 +87,12 @@ t('norm strips punctuation', norm('Hi! Are you there?'), 'hi are you there');
 t('norm collapses em-dash to space', norm('Don—stop'), 'don stop');
 t('norm collapses whitespace', norm('  hi   there  '), 'hi there');
 
+// Script delivery notation: elongated vowels are spelling, not extra letters.
+t('norm collapses an elongated vowel run (script notation) to the plain word', norm('Craaaazy'), 'crazy');
+t('norm collapses a long consonant run too', norm('grrrr'), 'gr');
+t('norm leaves real double letters alone — "butt" must not become "but"', norm('butt cheek'), 'butt cheek');
+t('norm leaves doubled words like "see"/"all"/"off" intact', norm('see all off'), 'see all off');
+
 // --- tokenize(): display vs normalized word pairing ---
 t('tokenize keeps display casing, normalizes match form', tokenize("Don't stop.").map(w=>w.n), ['dont','stop']);
 t('tokenize drops empty tokens', tokenize('  ').length, 0);
@@ -112,8 +118,10 @@ t('chk exact mode: contraction spelled out still counts (norm strips apostrophes
 t('chk exact mode: a genuinely different line fails', chkWithMode('exact', 'Nothing like that at all.', LINE), false);
 
 t('chk word mode: verbatim passes', chkWithMode('word', LINE, LINE), true);
-t('chk word mode: one dropped word near the end still passes (>=82% of words matched)',
-  chkWithMode('word', "You said you'd be here an hour.", LINE), true);
+t('chk word mode: a dropped CONTENT word now fails even though 7 of 8 words match (87%)',
+  chkWithMode('word', "You said you'd be here an hour.", LINE), false);
+t('chk word mode: dropping only a function word still passes (a retention slip is not a wrong line)',
+  chkWithMode('word', "You said you'd be here hour ago.", LINE), true);
 t('chk word mode: several missing words fails', chkWithMode('word', "You said you'd be here.", LINE), false);
 t('chk word mode: a Whisper-style mishearing on one word still passes',
   chkWithMode('word', "You said you'd be here an our ago.", LINE), true);
@@ -128,6 +136,44 @@ t('chk phrase mode: same 75% match passes the looser 65% bar',
   chkWithMode('phrase', TWO_WORDS_DROPPED, LINE), true);
 
 t('chk empty spoken input never crashes and fails cleanly', chkWithMode('word', '', LINE), false);
+
+// --- length-blindness: the reason word mode was rewritten ---
+// A real 31-word side she rehearsed. 30 of 32 words matched (94%) so the old
+// pure-percentage gate said CLEARED while the diff underneath struck both
+// deviations: an inserted "really" and "isn't" where the script says "not".
+const LONG = "Oh really? In a city of 25 million people you think there's not one Christopher Lee? Get real. Ugh, FINE, I didn't want to do this, but I know... Vincent Tanaka.";
+t('chk word mode: an inserted "really" + "isn\'t" for "not" on a long line FAILS (used to clear at 94%)',
+  chkWithMode('word', "Oh really? In a city of 25 million people, you really think there isn't one Christopher Lee? Get real. Ugh, fine. I didn't want to do this, but I know Vincent Tanaka.", LONG), false);
+t('chk word mode: the same long line delivered clean passes',
+  chkWithMode('word', "Oh really? In a city of 25 million people you think there's not one Christopher Lee? Get real. Ugh, FINE, I didn't want to do this, but I know Vincent Tanaka.", LONG), true);
+
+// --- transcriber word boundaries: 9-word line she could not clear ---
+// Whisper handed back "BUTTCHEEK" (one token) for the script's "butt cheek"
+// and "CRAZY" for the script's elongated "Craaaazy". That cost 3 of 9 units
+// and failed a word-perfect take at 0.667. Both now match.
+const NIPPLES = 'Birthmark on his right butt cheek. Craaaazy sensitive nipples.';
+t('chk word mode: a transcript that joins "butt cheek" into one word passes',
+  chkWithMode('word', 'BIRTHMARK ON HIS RIGHT BUTTCHEEK CRAZY SENSITIVE NIPPLES', NIPPLES), true);
+t('chk word mode: script "Craaaazy" vs spoken "Crazy" passes on the spelling alone',
+  chkWithMode('word', 'Birthmark on his right butt cheek. Crazy sensitive nipples.', NIPPLES), true);
+t('chk word mode: an extra leading content word ("CUTE") still fails that same take',
+  chkWithMode('word', 'CUTE BIRTHMARK ON HIS RIGHT BUTTCHEEK, CRAZY SENSITIVE NIPPLES', NIPPLES), false);
+t('chk word mode: a swapped noun still fails on the short line',
+  chkWithMode('word', 'Birthmark on his right butt cheek. Crazy sensitive knuckles.', NIPPLES), false);
+t('chk phrase mode: the joined-compound take passes on the looser bar too',
+  chkWithMode('phrase', 'BIRTHMARK ON HIS RIGHT BUTTCHEEK CRAZY SENSITIVE NIPPLES', NIPPLES), true);
+
+// --- contractions: Whisper writes "did not" where the script says "didn't" ---
+// These only work because the split/merge bridge runs BEFORE the one-to-one
+// pass — "didnt" is 2 edits from "did" and would otherwise swallow it.
+t('chk word mode: transcript "did not" for script "didn\'t" passes',
+  chkWithMode('word', 'I did not want to do this.', "I didn't want to do this."), true);
+t('chk word mode: transcript "can not" for script "can\'t" passes',
+  chkWithMode('word', 'I can not do it.', "I can't do it."), true);
+t('chk word mode: transcript "going to" for script "gonna" passes',
+  chkWithMode('word', "I'm going to kill him.", "I'm gonna kill him."), true);
+t('chk exact mode: the bridge does NOT loosen exact — "did not" still fails "didn\'t"',
+  chkWithMode('exact', 'I did not want to do this.', "I didn't want to do this."), false);
 
 // --- dYou()/dScr(): the word-by-word <span class="wo/ww/wf"> highlighting
 // shown after every rehearsed line. Verified against the real extracted
@@ -177,6 +223,20 @@ t('dScr word mode: despite that index offset, every real script word is still co
 t('dYou: HTML special characters in a word are escaped, not injected raw into the rendered span',
   dYouWithMode('word', 'Rock & roll is <loud>.', 'Rock & roll is <loud>.'),
   '<span class="wo">Rock </span><span class="wo">&amp; </span><span class="wo">roll </span><span class="wo">is </span><span class="wo">&lt;loud&gt;. </span>');
+
+// A joined compound has to be highlighted as matched on BOTH sides — the
+// bridge adds two [ai,b*] pairs for one spoken token, and dScr() reads the
+// second element of each pair, so a bridge that only marked the spoken side
+// would still underline "cheek" as missing in the script line.
+t('dYou word mode: the joined "BUTTCHEEK" token is marked right, not wrong',
+  dYouWithMode('word', 'BIRTHMARK ON HIS RIGHT BUTTCHEEK CRAZY SENSITIVE NIPPLES', NIPPLES),
+  '<span class="wo">BIRTHMARK </span><span class="wo">ON </span><span class="wo">HIS </span><span class="wo">RIGHT </span><span class="wo">BUTTCHEEK </span><span class="wo">CRAZY </span><span class="wo">SENSITIVE </span><span class="wo">NIPPLES </span>');
+t('dScr word mode: both "butt" and "cheek" are marked matched, and the elongated verb is not flagged missing',
+  dScrWithMode('word', 'BIRTHMARK ON HIS RIGHT BUTTCHEEK CRAZY SENSITIVE NIPPLES', NIPPLES),
+  '<span class="wo">Birthmark </span><span class="wo">on </span><span class="wo">his </span><span class="wo">right </span><span class="wo">butt </span><span class="wo">cheek. </span><span class="wo">Craaaazy </span><span class="wo">sensitive </span><span class="wo">nipples. </span>');
+t('dYou word mode: an extra leading word is still marked wrong alongside a joined compound',
+  dYouWithMode('word', 'CUTE BIRTHMARK ON HIS RIGHT BUTTCHEEK', NIPPLES),
+  '<span class="ww">CUTE </span><span class="wo">BIRTHMARK </span><span class="wo">ON </span><span class="wo">HIS </span><span class="wo">RIGHT </span><span class="wo">BUTTCHEEK </span>');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

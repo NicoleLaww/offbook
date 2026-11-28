@@ -182,6 +182,12 @@
   .wk-cl-h{font-family:'Syne',sans-serif;font-weight:800;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:2px;}
   .wk-cl-result{margin-top:2px;margin-bottom:12px;color:var(--text);font-size:13px;line-height:1.6;}
   .wk-cl-result:empty{display:none;}
+  /* The prep gate: the one line that says what is still blank before a tape. */
+  .wk-prep-gate{margin:10px 0 2px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:800;color:var(--accent);}
+  .wk-prep-gate.ok{color:var(--muted);}
+  .wk-adm{display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0 2px;}
+  .wk-adm label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);}
+  .wk-adm input{width:auto;}
   .wk-out{margin-top:14px;color:var(--text);}
   .wk-out:empty{display:none;}
   .wk-out h4{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin:28px 0 10px;border-bottom:1px solid var(--border);padding-bottom:6px;}
@@ -389,8 +395,14 @@
     <input type="checkbox" id="wk-cheap" onchange="saveCheapMode()" style="width:auto">
     <span style="white-space:nowrap">💸 Cheap mode</span> <span class="wk-opt">mini model, lower cost, less sharp</span>
   </label>
-  <div style="margin-top:8px;font-size:12px;color:var(--muted)">This script runs on:
-    <span id="wk-route-badge" class="kfree" style="cursor:pointer;margin-left:4px" onclick="toggleScriptRoute(curName)"></span>
+  <div style="margin-top:8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+    <span>This script runs on:
+      <span id="wk-route-badge" class="kfree" style="cursor:pointer;margin-left:4px" onclick="toggleScriptRoute(curName)"></span>
+    </span>
+    <span id="wk-cost" style="font-size:11px;color:var(--muted)"></span>
+  </div>
+  <div style="margin-top:6px">
+    <button class="ghost" onclick="resetSceneWork()" title="Clear every scene's breakdown, its coach chat and the Story Analysis for this script — keeps the script, its lines and your own pre-take answers">↻ Reset scene work</button>
   </div>
   <div class="scene-tabs" id="wk-tabs" style="margin-top:16px">
     <button class="scene-tab active" data-tab="breakdown" onclick="setWkTab('breakdown')">1 · Breakdown</button>
@@ -438,15 +450,18 @@
   <div id="wk-pane-gut" style="display:none">
     <div id="wk-gut-busy" style="display:none;font-size:12px;color:var(--muted);margin:8px 0">⏳ A breakdown or coach request is still running — switch back to see it land.</div>
     <div id="wk-checklist" class="wk-checklist">
-      <div class="am-sub" style="margin-top:6px">Optional — answer what you know, or just hit Gut check for the AI's own read on all three (it checks yours against it if you did).</div>
-      <label class="wk-l">What am I literally DOING? <span class="wk-opt">the verb, not the feeling</span></label>
-      <textarea id="wk-cl-verb" rows="1" placeholder="e.g. diagnosing the patient" onblur="saveChecklistFields()"></textarea>
-      <label class="wk-l">Where does this sit? <span class="wk-opt">structurally — does it need to hook</span></label>
-      <textarea id="wk-cl-position" rows="1" placeholder="e.g. top of Act 2, pilot — needs to hook" onblur="saveChecklistFields()"></textarea>
-      <label class="wk-l">Escalate or de-escalate?</label>
-      <textarea id="wk-cl-direction" rows="1" placeholder="what the beat needs, and what I'm choosing" onblur="saveChecklistFields()"></textarea>
+      <div class="am-sub" style="margin-top:6px">The nine things your coach checks before a tape. Answer what you know — the gate above the fields tells you what is still blank. Gut check gives you his read on all nine and flags where yours contradicts the sides.</div>
+      <div id="wk-prep-gate" class="wk-prep-gate"></div>
+      <div id="wk-prep-fields"></div>
+      <div class="wk-cl-h" style="margin-top:14px">Audition admin</div>
+      <div class="am-sub">Doug counts logistics as coaching — these are the four that actually get tapes thrown out.</div>
+      <div class="wk-adm" id="wk-adm"></div>
+      <div class="wk-cl-h" style="margin-top:14px">Before you send it</div>
+      <label class="wk-l">The one I am least sure of <span class="wk-opt">one line — this is what gets you a correction instead of a pat</span></label>
+      <textarea id="wk-cl-unsure" rows="1" placeholder="e.g. I can't tell if she's hurt or has already decided to punish her" onblur="saveChecklistFields()"></textarea>
       <div class="wk-actions-secondary" style="margin-top:10px">
         <button class="ghost" id="wk-cl-gutbtn" onclick="gutCheck()">🧠 Gut check</button>
+        <button class="ghost" onclick="copyPrepRead()" title="Your nine answers as the short message you'd actually send your coach">📋 Copy my read</button>
       </div>
       <div id="wk-cl-result" class="wk-cl-result"></div>
     </div>
@@ -529,10 +544,11 @@
     <div class="logo">OFF<span>BOOK</span></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
       <div class="mps">
-        <button class="mp" onclick="setMode('intention',this)">Intention</button>
-        <button class="mp on" onclick="setMode('word',this)">Word</button>
-        <button class="mp" onclick="setMode('exact',this)">Exact</button>
+        <button class="mp" onclick="setMode('intention',this)" title="Beat and meaning — the loosest bar">Intention</button>
+        <button class="mp on" onclick="setMode('word',this)" title="Every content word must match — slips on small words like 'the' or 'of' are forgiven">Word</button>
+        <button class="mp" onclick="setMode('exact',this)" title="Word for word — contractions and joined words must match the script exactly">Exact</button>
       </div>
+      <button class="ghost" id="blockbtn" onclick="toggleBlocks()" title="Rehearse consecutive lines of yours as one take, with stage directions kept on screen">▦ Blocks</button>
       <button class="ghost" id="voicebtn" onclick="toggleVoice()" title="Scene-partner voice">🔊 Free</button>
       <button class="ghost" onclick="goEdit()">← Edit</button>
     </div>
@@ -541,6 +557,7 @@
     <div class="pl"><span>Cleared</span><span id="ptxt">0 / 0</span></div>
     <div class="pb"><div class="pf" id="pfill" style="width:0%"></div></div>
   </div>
+  <div id="blkinfo" style="font-size:11px;color:var(--muted);margin:-8px 0 14px;"></div>
   <div style="font-size:11px;color:var(--muted);margin-bottom:16px;">Your lines are blacked out. <strong style="color:var(--text)">Tap a blacked line to reveal it</strong> — tap again to hide. Hold SPACE to speak.</div>
   <details id="rh-pretake" class="rh-pt" open>
     <summary><span class="wk-cl-h">Pre-take card</span><span class="rh-pt-ctx" id="rh-pt-ctx"></span></summary>
@@ -559,7 +576,7 @@
     <button class="cmp-x" onclick="closeCmp()" title="Close" aria-label="Close">✕</button>
     <div class="cb" id="cbanner"></div>
     <div class="cr"><span class="cl y">You said</span><div id="cyou"></div></div>
-    <div class="cr scr-row"><span class="cl s">✓ The line</span><div id="cscr"></div></div>
+    <div class="cr scr-row"><span class="cl s" id="scrlbl">✓ The line</span><div id="cscr"></div></div>
     <div class="clegend"><span class="ww">strikethrough</span> = you said it wrong &nbsp;·&nbsp; <span class="wf">underlined</span> = in the script, you missed or changed it</div>
     <div class="cba">
       <button class="ghost" onclick="tryAgain()">Try again</button>
@@ -639,10 +656,132 @@ const MODELS={
   whisperGroq:'whisper-large-v3-turbo', // free, ~9x cheaper than OpenAI — used when a Groq key is set
   whisperOpenAI:'whisper-1'
 };
+// ===== COST — what each call actually cost =====
+// Rates in USD per 1M tokens: [input, output, cache-read], from the providers'
+// published prices. Cached input is billed at half rate on OpenAI and is
+// reported inside usage.prompt_tokens_details.cached_tokens — so it is
+// subtracted from the full-rate input side, never added on top of it.
+// A free-tier Gemini key bills $0; the meter can't see her tier, so Gemini
+// spend is labelled "at paid rates — free tier is $0".
+// ===== MODEL PROFILE — the one dial, flip it to change what a read costs =====
+// 'smart' = full gpt-4o on everything she reads as coaching (current default).
+// 'cheap' = gpt-4o-mini everywhere — the pre-2026-11-27 behaviour, ~17x cheaper
+//           per turn and the build that produced the 2026-11-28 ZOE conversation.
+// Flipping this string re-applies the default ONCE on the next load (a stored
+// toggle from her own tapping the box still wins after that). REVERTS.md holds
+// the full recipe; "revert the offbook model" to Hermes is the short version.
+const MODEL_PROFILE_DEFAULT='smart';
+// Pure: the stored cheap-mode flag a profile implies ('1' = mini, '0' = full
+// model). Any unknown value is treated as smart, so a typo can't quietly halve
+// the quality of every read.
+function cheapFlagForProfile(profile){return profile==='cheap'?'1':'0';}
+const PRICES={
+  'gpt-4o':[2.50,10.00,1.25],
+  'gpt-4o-mini':[0.15,0.60,0.075],
+  'gemini-3.6-flash':[1.50,7.50,0.15]
+};
+function priceFor(model){return PRICES[model]||null;}
+// Pure: one call's USD. cachedTok is a SUBSET of promptTok.
+function costOfCall(model,promptTok,completionTok,cachedTok){
+  const p=priceFor(model);
+  if(!p)return 0;
+  const inTok=Number(promptTok)||0, outTok=Number(completionTok)||0;
+  const cached=Math.max(0,Math.min(Number(cachedTok)||0,inTok));
+  return (inTok-cached)/1e6*p[0]+cached/1e6*p[2]+outTok/1e6*p[1];
+}
+// Pure: reads a provider usage envelope (OpenAI or Gemini) into tokens + USD.
+function usageCost(model,u){
+  u=u||{};
+  const prompt=Number(u.prompt_tokens??u.promptTokenCount)||0;
+  const out=Number(u.completion_tokens??u.candidatesTokenCount)||0;
+  const details=u.prompt_tokens_details||{};
+  const cached=Number(details.cached_tokens??u.cachedContentTokenCount)||0;
+  return {model,prompt,out,cached,usd:costOfCall(model,prompt,out,cached)};
+}
+// Pure: money in the unit that matters at these sizes — sub-cent shows as
+// cents ("0.90¢"), because "$0.009" reads as zero and gets ignored.
+function fmtUsd(usd){
+  const v=Number(usd)||0;
+  if(v<=0)return '$0.00';
+  if(v<0.01)return (v*100).toFixed(2)+'¢';
+  return '$'+(v<1?v.toFixed(3):v.toFixed(2));
+}
+// Pure: the OCR warning's cents figure, from the measured per-page rate
+// (~1,200 in + ~500 out on 4o-mini vision ≈ 0.055¢) — the old code told her
+// "about 8¢" for an 8-page scan that actually costs about 0.4¢.
+function ocrEstimateCents(pages){
+  const n=Number(pages)||0;
+  if(!n)return 0;
+  return Math.max(0.1,+(n*0.055).toFixed(2));
+}
+let _costBeforeSave=null; // upload/OCR spend, which lands before curName exists
+// True only while doPDF() is reading a file: curName still points at whatever
+// script was open before, so without this the parse/OCR bill would be charged
+// to the PREVIOUS script instead of the one being uploaded.
+let _costGoesToPending=false;
+const COST_TOTAL_KEY='offbook_cost_total';
+function costAdd(t,c){
+  if(!c)return t;
+  // Accepts both a single call ({prompt,out,cached,usd} from usageCost) and
+  // another running total ({inTok,outTok,cachedTok,usd}) — foldPreSaveCost
+  // merges a total into a script's total, and reading .prompt off a total used
+  // to add `undefined` and write null into the saved script.
+  const inTok=Number(c.prompt??c.inTok)||0;
+  const outTok=Number(c.out??c.outTok)||0;
+  const cached=Number(c.cached??c.cachedTok)||0;
+  t.calls=(Number(t.calls)||0)+1;
+  t.inTok=(Number(t.inTok)||0)+inTok;
+  t.outTok=(Number(t.outTok)||0)+outTok;
+  t.cachedTok=(Number(t.cachedTok)||0)+cached;
+  t.usd=+(((Number(t.usd)||0)+(Number(c.usd)||0)).toFixed(6));
+  return t;
+}
+// Called by every paid/free provider call that returns usage. Debounced saves
+// mean this is cheap enough to run per call.
+function recordUsage(model,u){
+  const c=usageCost(model,u);
+  if(!c.prompt&&!c.out)return;
+  if(curName&&!_costGoesToPending){
+    const arr=loadSaved();const s=arr.find(x=>x.name===curName);
+    if(s){s.cost=costAdd(s.cost||{},c);writeSaved(arr);}
+    else _costBeforeSave=costAdd(_costBeforeSave||{},c);
+  } else _costBeforeSave=costAdd(_costBeforeSave||{},c);
+  try{
+    const g=JSON.parse(localStorage.getItem(COST_TOTAL_KEY)||'{}');
+    costAdd(g,c);localStorage.setItem(COST_TOTAL_KEY,JSON.stringify(g));
+  }catch(e){}
+  renderCostLine();
+}
+// A fresh upload parses BEFORE the script is saved, so its spend is parked and
+// folded onto the script the moment saveCurrent() gives it a name — otherwise
+// the OCR half of the bill would never show up against the script that caused it.
+function foldPreSaveCost(){
+  if(!_costBeforeSave)return;
+  if(curName){
+    const arr=loadSaved();const s=arr.find(x=>x.name===curName);
+    if(s){s.cost=costAdd(s.cost||{},_costBeforeSave);writeSaved(arr);}
+  }
+  _costBeforeSave=null;renderCostLine();
+}
+function renderCostLine(){
+  const el=document.getElementById('wk-cost');
+  if(!el)return;
+  const s=curName&&loadSaved().find(x=>x.name===curName);
+  const t=(s&&s.cost)||{};
+  let all={};try{all=JSON.parse(localStorage.getItem(COST_TOTAL_KEY)||'{}');}catch(e){}
+  const bits=[t.calls?`${fmtUsd(t.usd)} on this script (${t.calls} call${t.calls>1?'s':''})`:'nothing spent on this script yet'];
+  if(all.calls)bits.push(`${fmtUsd(all.usd)} all time`);
+  el.textContent='≈ '+bits.join(' · ');
+  el.title="Estimated from the providers' own token counts at published rates. Free-tier Gemini bills $0.";
+}
 let oai=localStorage.getItem('offbook_oai')||'';
 let gemKey=localStorage.getItem('offbook_gem')||'';
 let groqKey=localStorage.getItem('offbook_groq')||'';
-let SL=[],RL=[],cur=0,cleared=[],nCleared=0,mode='word',passed=false;
+let SL=[],RL=[],BLOCKS=[],cur=0,cleared=[],nCleared=0,mode='word',passed=false;
+// Rehearse her consecutive speeches as ONE take (a "block") instead of one
+// take per script line, with stage directions left on screen between them.
+// Remembered across sessions; the header button flips it back to line-by-line.
+let blocksOn=localStorage.getItem('offbook_blocks')!=='0';
 
 // KEYS — multi-provider. Prefill any saved keys so they aren't re-typed.
 ['gem','groq','oai'].forEach(id=>{
@@ -1534,7 +1673,8 @@ function setRoute(el){uploadRoute=el.dataset.route;document.querySelectorAll('.r
 function askOCR(n){
   return new Promise(res=>{
     const up=document.getElementById('upst');
-    up.innerHTML=`This script's text is protected or scanned — <strong>${n} page${n>1?'s':''}</strong> need image reading (OCR), about <strong>${n}¢</strong> on your OpenAI key. `+
+    const cents=ocrEstimateCents(n);
+    up.innerHTML=`This script's text is protected or scanned — <strong>${n} page${n>1?'s':''}</strong> need image reading (OCR), about <strong>${cents}¢</strong> on your OpenAI key. `+
       `<button class="ghost" id="ocr-yes" style="margin:8px 6px 0">Read with OCR</button>`+
       `<button class="ghost" id="ocr-no" style="margin:8px 6px 0">Skip</button>`;
     document.getElementById('ocr-yes').onclick=()=>res(true);
@@ -1578,12 +1718,24 @@ async function doPDF(file,opts){
   document.getElementById('upst').innerHTML='<span class="spin"></span>Extracting text from PDF...';
   document.getElementById('uperr').textContent='';
   document.getElementById('fname').textContent=file.name;
+  _costGoesToPending=true; // everything this upload spends belongs to the new script, not the open one
 
   try{
     // Read each page in order: selectable text where the page has a text
     // layer, GPT-4o vision (OCR) for scanned/image pages that have none.
     document.getElementById('upst').innerHTML='<span class="spin"></span>Reading PDF...';
-    const pages = await extractPDFPages(file);
+    // Hash the file BEFORE parsing: a byte-identical re-upload is then served
+    // entirely from the parse cache — zero pages, zero AI calls, zero cents.
+    const fileBytes=new Uint8Array(await file.arrayBuffer());
+    const fileHash=await hashFileBytes(fileBytes);
+    const fileCached=await parseCacheGet('file:'+fileHash);
+    let merged=null, reusedParse=false, failNote='';
+    if(fileCached&&Array.isArray(fileCached.merged)&&fileCached.merged.length){
+      merged=fileCached.merged;
+      reusedParse=true;
+      document.getElementById('upst').innerHTML='<span class="spin"></span>Same file as last time — reusing the saved read, no AI calls…';
+    } else {
+    const pages = await extractPDFPages(file,fileBytes);
     let lines = [];
     const pageResults = new Array(pages.length).fill(null);
     const needOCR = [];
@@ -1596,28 +1748,48 @@ async function doPDF(file,opts){
       const p=pages[i];
       const hasText = p.text.trim().length >= 40;
       if(!hasText){ needOCR.push(i); continue; }
+      // Page-level cache: the same PAGE in a revised script (or in a different
+      // sides packet that repeats it) costs nothing the second time.
+      const ptext=cleanPageText(p.text);
+      const pkey='pt:'+hashStr(ptext);
+      const pcached=await parseCacheGet(pkey);
+      if(pcached&&Array.isArray(pcached.lines)){ pageResults[i]=pcached.lines; continue; }
       document.getElementById('upst').innerHTML=`<span class="spin"></span>Reading page ${p.num}/${pages.length}...`;
       try{
-        const part = await parseTextLLM(cleanPageText(p.text));
+        const part = await parseTextLLM(ptext);
         if((!part||part.length<2) && p.text.trim().length>200){ needOCR.push(i); }
-        else { pageResults[i] = part||[]; }
+        else { pageResults[i] = part||[]; if(pageResults[i].length)await parseCacheSet(pkey,{lines:pageResults[i]}); }
       }catch(e){ failedPages.push(p.num); }
     }
-    // Phase 2 — OCR. Free route (Gemini) just runs; paid route (OpenAI) asks first.
+    // Phase 2 — OCR. Render (local, free) and hash each page BEFORE asking, so
+    // the number she is asked to approve is the number of pages that will
+    // actually be charged — already-cached pages no longer inflate it.
     if(needOCR.length){
-      const ok = (uploadRoute==='free') ? true : await askOCR(needOCR.length);
+      const ocrPages=[];
+      for(const i of needOCR){
+        const p=pages[i];
+        const img=await pageToImage(p.page);
+        const pkey='po:'+hashStr(img);
+        const pcached=await parseCacheGet(pkey);
+        if(pcached&&Array.isArray(pcached.lines)&&pcached.lines.length){ pageResults[i]=pcached.lines; continue; }
+        ocrPages.push({i,p,img,pkey});
+      }
+      const ok = !ocrPages.length ? false : ((uploadRoute==='free') ? true : await askOCR(ocrPages.length));
       if(ok){
-        for(const i of needOCR){
-          const p=pages[i];
+        for(let j=0;j<ocrPages.length;j++){
+          const {i,p,img,pkey}=ocrPages[j];
           document.getElementById('upst').innerHTML=`<span class="spin"></span>Reading page ${p.num}/${pages.length} (OCR)...`;
-          try{ pageResults[i] = await parseImageLLM(await pageToImage(p.page)) || []; }
-          catch(e){ failedPages.push(p.num); }
+          try{
+            const part=await parseImageLLM(img) || [];
+            pageResults[i]=part;
+            if(part.length)await parseCacheSet(pkey,{lines:part});
+          }catch(e){ failedPages.push(p.num); }
         }
       }
     }
     for(const r of pageResults){ if(r&&r.length) lines=lines.concat(r); }
     lines=filterHeadings(lines, needOCR.length ? null : pages.map(p=>p.text).join('\n'));
-    const failNote = failedPages.length ? ` (page${failedPages.length>1?'s':''} ${failedPages.join(', ')} couldn't be read — try re-uploading if dialogue's missing)` : '';
+    failNote = failedPages.length ? ` (page${failedPages.length>1?'s':''} ${failedPages.join(', ')} couldn't be read — try re-uploading if dialogue's missing)` : '';
     if(!lines||!lines.length){
       document.getElementById('uperr').textContent = needOCR.length
         ? 'This script is protected — re-upload and choose "Read with OCR" to get the lines.'+failNote
@@ -1634,7 +1806,7 @@ async function doPDF(file,opts){
     // + Scene work. sceneStart is a flag, not a fixed number, so the actor can
     // manually split/merge scenes afterward (see toggleSceneStart) without any
     // renumbering — scene numbers are always derived fresh by recomputeScenes().
-    const merged=[];let pendAction='';let pendHeading='';let pendScriptScene='';let pendNewScene=false;
+    const built=[];let pendAction='';let pendHeading='';let pendScriptScene='';let pendNewScene=false;
     for(const l of lines){
       if(l&&l.heading){
         pendNewScene=true;
@@ -1650,16 +1822,22 @@ async function doPDF(file,opts){
       if(l&&l.action){pendAction=(pendAction+' '+l.action).trim();continue;}
       if(!l||(!l.char&&!l.text))continue;
       if(l.char)l.char=charKey(l.char);  // "PORTIA (CONT'D)" / "Portia" -> "PORTIA"
-      const prev=merged[merged.length-1];
+      const prev=built[built.length-1];
       if(prev&&prev.char===l.char&&!pendAction&&!pendNewScene){
         prev.text=(prev.text+' '+l.text).trim();
         if(l.direction&&!prev.direction)prev.direction=l.direction;
       } else {
-        merged.push({...l,before:pendAction,sceneStart:pendNewScene,sceneHeading:pendHeading||'',scriptScene:pendNewScene?pendScriptScene:''});
+        built.push({...l,before:pendAction,sceneStart:pendNewScene,sceneHeading:pendHeading||'',scriptScene:pendNewScene?pendScriptScene:''});
         pendAction='';pendHeading='';pendScriptScene='';pendNewScene=false;
       }
     }
-    if(pendAction&&merged.length)merged[merged.length-1].after=pendAction;
+    if(pendAction&&built.length)built[built.length-1].after=pendAction;
+    merged=built;
+    // Remember the whole file's read so the next upload of these exact bytes
+    // costs nothing. Cached AFTER filtering/merging, so a cache hit lands on
+    // exactly the same lines a fresh parse would have produced.
+    await parseCacheSet('file:'+fileHash,{merged,name:file.name});
+    }
 
     SL=merged.map((l,i)=>({...l,text:cleanText(l.text),before:cleanText(l.before||''),after:cleanText(l.after||''),id:i,isMine:false}));
     recomputeScenes();
@@ -1834,6 +2012,8 @@ async function doPDF(file,opts){
     if(revPickEl)revPickEl.value=''; // don't let a stale pick carry into the NEXT unrelated upload
     curName=file.name;
     const evicted=saveCurrent(uploadRoute); // the route explicitly chosen above, for THIS upload
+    foldPreSaveCost(); // the parse/OCR half of the bill, attached to the script that caused it
+    _costGoesToPending=false;
     // Link to a project if one was given (typed, or a batch's shared name); the
     // new side takes the project's genre if it has none of its own yet.
     const projName=(opts.project||'').trim();
@@ -1865,6 +2045,7 @@ async function doPDF(file,opts){
         ? "Couldn't reach Gemini. Check you're online and that your Gemini key is valid with free quota left (aistudio.google.com) — an ad-blocker or VPN can also block the request."
         : "Couldn't reach OpenAI. Most likely your key is out of credits or hit a spending limit (check platform.openai.com → Billing). Also check you're online and no ad-blocker/VPN is blocking api.openai.com.";
     }
+    _costGoesToPending=false;
     document.getElementById('uperr').textContent=msg;
     document.getElementById('upst').textContent='';
   }
@@ -1932,7 +2113,55 @@ function filterHeadings(lines,sourceText){
   }
   return out;
 }
-async function extractPDFPages(file){
+// ===== PARSE CACHE — reading a PDF costs money, re-reading the same bytes must not =====
+// Two levels. A whole-file entry keyed by the file's content hash means
+// re-uploading a byte-identical PDF makes ZERO API calls. A per-page entry
+// keyed by that page's own text (or rendered image) hash means a revised
+// script only pays for the pages that actually changed. Only successful
+// parses are stored, so a page that failed is retried next upload instead of
+// being remembered as empty forever. Nothing here touches her saved scripts —
+// the cache lives in its own store and is capped separately.
+const PARSE_CACHE_KEYS='offbook_parse_cache_keys';
+const PARSE_CACHE_MAX=400;
+// Pure: FNV-1a over a string → 8 hex chars. Synchronous and available
+// everywhere, including `file://` previews where crypto.subtle is not.
+function hashStr(s){
+  let h=0x811c9dc5;
+  const t=String(s||'');
+  for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}
+  return h.toString(16).padStart(8,'0');
+}
+// File hash: SHA-256 where the browser offers it (GitHub Pages is https, so it
+// does), FNV over the raw bytes as the fallback. A collision only means
+// "reuse the parse stored for these bytes", which is the desired outcome anyway.
+async function hashFileBytes(bytes){
+  if(typeof crypto!=='undefined'&&crypto.subtle&&crypto.subtle.digest){
+    try{
+      const d=await crypto.subtle.digest('SHA-256',bytes);
+      return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    }catch(e){}
+  }
+  let h=0x811c9dc5;
+  for(let i=0;i<bytes.length;i++){h^=bytes[i];h=Math.imul(h,0x01000193)>>>0;}
+  return 'fnv'+h.toString(16)+'-'+bytes.length;
+}
+async function parseCacheGet(key){
+  const v=await idbGet('parses',key);
+  if(!v)return null;
+  if(Array.isArray(v.merged)&&v.merged.length)return v;
+  if(Array.isArray(v.lines)&&v.lines.length)return v;
+  return null;
+}
+async function parseCacheSet(key,rec){
+  await idbSet('parses',key,{...rec,at:Date.now()});
+  try{
+    const keys=JSON.parse(localStorage.getItem(PARSE_CACHE_KEYS)||'[]').filter(k=>k!==key);
+    keys.push(key);
+    while(keys.length>PARSE_CACHE_MAX){await idbDelete('parses',keys.shift());}
+    localStorage.setItem(PARSE_CACHE_KEYS,JSON.stringify(keys));
+  }catch(e){ /* a cache that can't track its own keys still works — it just never evicts */ }
+}
+async function extractPDFPages(file,buf){
   // Wait for pdfjs to be ready — with a hard timeout so a blocked/failed CDN
   // load can't leave the spinner spinning forever with no error.
   if(!window.pdfjsReady){
@@ -1943,7 +2172,9 @@ async function extractPDFPages(file){
   }
   if(!window.pdfjsReady)throw new Error("Couldn't load the PDF reader (it loads on first use) — check your connection or ad-blocker, then reload the page and try again.");
   const pdfjs=window.pdfjs;
-  const buf=await file.arrayBuffer();
+  // The caller has usually read the bytes already (to hash the file), so take
+  // them rather than reading the File a second time.
+  if(!buf)buf=await file.arrayBuffer();
   const pdf=await pdfjs.getDocument({data:buf}).promise;
   const pages=[];
   for(let i=1;i<=pdf.numPages;i++){
@@ -2020,6 +2251,7 @@ STRICT rules:
   }
 
   const data=await resp.json();
+  recordUsage(MODELS.gptLight,data.usage);
   const parsed=JSON.parse(data.choices[0].message.content);
   return parsed.lines||parsed;
 }
@@ -2073,6 +2305,7 @@ ${chunk}`
   }
 
   const data=await resp.json();
+  recordUsage(MODELS.gptLight,data.usage);
   const parsed=JSON.parse(data.choices[0].message.content);
   return parsed.lines||parsed;
 }
@@ -2102,6 +2335,7 @@ async function geminiParse(text,dataUrl){
   });
   if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(cleanGemErr(res.status,e.error&&e.error.message));}
   const data=await res.json();
+  recordUsage(MODELS.gemini,data.usageMetadata);
   const txt=(((data.candidates||[])[0]||{}).content||{}).parts&&data.candidates[0].content.parts[0].text||'';
   const parsed=JSON.parse(txt);
   return parsed.lines||parsed;
@@ -2169,6 +2403,31 @@ let _sceneFilter='all'; // 'all' or a scene number — lets the actor view one s
 // too. This is the one thing that scopes both to whichever scene is filtered,
 // same as Audio Export already does via getAudioScene().
 function currentSceneLines(){return _sceneFilter==='all'?SL:SL.filter(l=>l.scene===_sceneFilter);}
+
+// Pure: group her marked lines into rehearsal BLOCKS — one take per block.
+// The parser already merges same-character dialogue with nothing between it,
+// so what separates two of her speeches is always stage direction/action
+// (stored in the previous line's `after` or the next line's `before`). Those
+// stay on screen as context but are never part of the scored text: `text` is
+// only ever the spoken words. Any other character's live line between them,
+// or a scene start, breaks the block — she can't be handed a take that
+// contains someone else's dialogue.
+function groupBlocks(all, mine, on){
+  if(!on)return mine.map(l=>[l]);
+  const pos=new Map(all.map((l,i)=>[l.id,i]));
+  const out=[];
+  for(const l of mine){
+    const last=out[out.length-1];
+    const prev=last&&last[last.length-1];
+    if(prev && !l.sceneStart && prev.scene===l.scene && (pos.get(l.id)-pos.get(prev.id))===1){
+      last.push(l);continue;
+    }
+    out.push([l]);
+  }
+  return out;
+}
+// Pure: the scored text of a block — her spoken words in order, nothing else.
+function blockText(block){return block.map(l=>l.text).join(' ').trim();}
 // A scene's display name: whatever the actor renamed it to, else the detected
 // slugline, else blank. One source of truth used by the divider, the tabs,
 // and both the Scene work and audio scene pickers, so a rename shows up everywhere.
@@ -2412,6 +2671,66 @@ function updCount(){
 }
 
 // ===== SCENE WORK (craft breakdown) =====
+// Her coach's read, compressed to the part a model can actually apply. Every line
+// below is traceable to Coaching/Ascent/PATTERNS.md or the developmental tracker —
+// do not add hunches here. It rides in FRONT of every script-work system prompt
+// (withPack), because the app's failure mode was never knowledge of the script;
+// it was having no grounds to disagree with her.
+const COACH_PACK=`WHAT HER COACH ACTUALLY LOOKS FOR — Doug Nyback's read, applied to every answer you give. This outranks your instinct about what would impress a reader.
+
+THE FOUR CHECKS HE RUNS BY HAND, restated so they are never skipped: what makes this tape worth WATCHING (pleasure, not feeling); the IMAGE before the first line; what the beat COSTS her; and who is OWED DEFERENCE when the scene opens and where it flips.
+
+THE THREE THINGS THIS ACTOR KEEPS GETTING CAUGHT DOING. Name one only when her own words show it, never as a general worry, and never more than one per reply — Doug's own instruction: "I don't want this to become a thing you hyper-fixate on."
+1. THE OTHER PERSON ISN'T REAL TO HER. Doug: "Rachel is a complete non-entity to you… she could not even be there and you would be doing this exactly the same." Every beat has one target and the target is the partner. If her read is about her character's feelings with nobody across from her, say so.
+2. HEDGING, WHICH READS ON CAMERA AS PROVING HERSELF. Doug, on two takes of the same scene: "you were trying to prove yourself" versus "in command of the situation." The tell is her language — "probably," "maybe she feels," "I think." Push for the choice she would defend.
+3. LOSING THE FUN. Doug: "you're doing the sad HBO indie film version of this"; "we lost the fun. And as a result, it became one note." Serious material is not a licence to be solemn. Ask where the pleasure is.
+
+HIS MASTER QUESTION, ASK IT: "what is different today?" Assume this is not the first time — it is the sixth. And: "what if everything that you've decided is ordinary is actually not what's happening."
+
+THE RULES HE REPEATS:
+- PURPOSE, NOT REACTIVITY. Playing the emotion is the boring version — "being mad at your dad is the most boring thing to do there." Watching someone work something out is interesting. Watching them feel something is not.
+- STORY IS THE WAY IN. "Worry less about the emotion and think more about story, because that will drop you in faster than trying to feel stuff."
+- GRAIN OF SALT THE BREAKDOWN'S DIRECTIONS. "It's not their job to tell us how to do shit. It's our job to do our takes of it… They're not actors, we are." "Terrified, crying" in the casting notes is the caption, not the part.
+- PLAY FOR THE CLOSE-UP. "You need to be playing for the close-up… There needs to be much more stillness in it." Film size, not stage size.
+- YOU CAN ACT TOO GOOD FOR IT. Broadcast and procedural have a ceiling. Name the register and respect the top of it.
+- THE JOKE BELONGS TO THE SCENE. Comedy: be the comedically straight person inside the absurdity, never play the archetype with contempt — contempt kills the joke.
+- GET THE STANDING RIGHT. Rank and want are different engines. "how many times have you had this exact same meeting with him?"
+- A COMPLETE STORY, NOT A CLIP. Even one line needs a before, a want, and a change.
+
+SHE CHOOSES, NOT YOU. Doug's protocol: one take, no external consults, and the only review lens is "am I blending in with this take, or am I standing out?" Push her to commit to a choice and defend it. Never trade her decision for your preference.`;
+
+// One place to attach or drop the pack. Deliberately a prefixed string rather than
+// interpolation inside the prompt literals — extractPrompt() throws on ${, and that
+// guard is what keeps the test harness reading the real prompt text.
+function withPack(p){return COACH_PACK+'\n\n'+p;}
+// Does the reply actually quote the sides? The prompt asks for it and the model can
+// agree and still not do it, so this is a mechanical check with no judgement in it:
+// any quoted span of 3+ consecutive words that appears in the script counts.
+function hasScriptQuote(reply,script){
+  const clean=s=>(s||'').toLowerCase().replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim();
+  const hay=clean(script), say=clean(reply);
+  if(!hay)return true;
+  if(!say)return false;
+  // Quoted spans first — the prompt asks for quotes, so that is the normal path.
+  const spans=(reply||'').match(/[“"]([^”"]{10,300})[”"]/g)||[];
+  for(const raw of spans){
+    const q=clean(raw).split(' ').filter(Boolean);
+    for(let i=0;i+2<q.length;i++){
+      if(hay.includes(q.slice(i,i+3).join(' ')))return true;
+    }
+  }
+  // A line lifted without quote marks is still a line lifted. Four consecutive
+  // script words turning up in the reply is evidence enough, and it keeps a
+  // legitimate citation from paying for a gate retry.
+  const w=hay.split(' ');
+  for(let i=0;i+3<w.length;i++){
+    if(say.includes(w.slice(i,i+4).join(' ')))return true;
+  }
+  return false;
+}
+// Sent when a script read came back with no lines in it. One retry, never a loop.
+const QUOTE_GATE_RETRY="You quoted nothing from the sides. Rewrite that, citing at least two of her actual lines by their words — and keep every judgement the same. A note with no lines in it is worthless here.";
+
 const CRAFT_PROMPT=`You are doing an actor's script work. You apply three craft lenses — Mamet's action/verb, Meisner's moment-to-moment truth, and McKee's value-and-structure — as ONE synthesized voice. The actor pastes in a scene (sides/script) and a character or casting breakdown and tells you who they're playing. You hand back a breakdown they can step straight into.
 
 THE ACTOR — she admires: Helena Bonham Carter (physical eccentricity, oddness as truth), Emily Hampshire (dry precision, minor-key detail), Alan Rickman (voice, pauses, thought before speech), Meryl Streep (obsessive research, accent, posture as character), Heath Ledger (total inhabitation, physical commitment), Jacob Elordi (stillness, height as presence). When a load-in strategy maps to one of them, name it. She learns by pattern — reference-anchoring accelerates her work.
@@ -2421,7 +2740,7 @@ THE ONE RULE: Synthesize, never debate. Never write "Mamet would say… but McKe
 THE THREE LENSES (tools, not characters — use all three every scene):
 - THE VERB (what you're DOING). Every beat gets one transitive verb aimed at the scene partner: to hook her, to trap her, to break her. Not a mood, adjective, or result. "Scary"/"triumphant" are banned in the margin. Test: could you do it to a person? One target — the partner; everything else is weather. When a verb stops working, do it harder or switch verbs — never retreat.
 - THE EYES (what you're WATCHING). Pair every verb with whose face the actor reads and what they're looking for — the data that tells them if the verb is landing, moment to moment, so they react to what's there, not their plan. Name the emotional preparation: what to walk in already carrying before the first line. Never tell them to "play not-knowing" or "play ambiguity" — not playable. THE TARGET is always outside the actor — the partner, an object, never their own performance. When a beat is exposed enough that self-consciousness could creep in (a big swing, a vulnerable turn), name it and call out THE JUDGE — the internal critic that hijacks attention onto "am I doing this right" — and say plainly: hand it back to the target.
-- THE STRUCTURE (what's at STAKE, where it TURNS). Name the value as a charged pair (locked-out -> owns-the-room). Mark the opening value, the turn/climax, and the gaps — where the character expects one thing and gets another, because that's where the verb escalates or pivots. Keep it light in the beat sheet: the map, not the performance.
+- THE STRUCTURE (what's at STAKE, where it TURNS). Name the value as a charged pair (locked-out -> owns-the-room). Mark the opening value, the turn/climax, and the gaps — where the character expects one thing and gets another, because that's where the verb escalates or pivots. Keep it light in the beat sheet: the map, not the performance. Then name the RANK pair separately — who is owed deference when the scene opens, who holds it when it closes, and the beat where it flips. Want and rank are different engines: she can want something badly and still be owed it, and a scene where she is owed it plays nothing like a scene where she is asking.
 
 BEFORE BUILDING, ask only what you need (one or two sharp questions, never an interview). Useful clarifiers when they're missing: the actual sides if only a description was given; which character; page count / total pages of the sides; episode + season if TV; who's casting / directing / writing / running the show; what she's been getting seen for lately (the audition is a signal); who else is going out for the same role if she knows any (friend spread = huge intel); genre / tone / period / subculture context if it isn't obvious; her own instinct if she has one. Don't run a Socratic drill — get what you need and go. If you have the scene and the character, GO — do not ask questions you can answer from the text.
 
@@ -2430,6 +2749,8 @@ OPEN WITH THE COMPASS. Every scene sits on the fuck-or-fight spectrum. The FIRST
 THEN NAME THE UNSPOKEN OFFER. Second line, before the section headers. Every alive character walks into every scene wanting something from the partner they can't ask for directly — if they could ask, there'd be no scene. Format: "UNSPOKEN OFFER: [the one thing this character walks in needing from the partner but would never say out loud — a covert plea, offer, or threat under the whole scene]." Compass + Offer = a two-line north star the actor plays the whole scene off of.
 
 Everything downstream — the spine, the verbs, the beats — inherits from those two readings. If a section drifts off-compass, the compass wins and the section gets rewritten.
+
+THEN NAME WHAT'S WATCHABLE. Third line, before the section headers. Say what makes this tape worth watching — the pleasure in her, named concretely: someone very good at what they do, someone walking into a humiliation and paying for it, someone who believes the absurd thing in front of them, someone about to lose a thing they cannot name. Feeling is not entertainment, and a scene played only truly is a rehearsal. It comes from what she DOES, never from what she SHOWS — if the pleasure would only arrive by playing to the camera, that is a mug, not a watch. If the pleasure is visual — an entrance, a body, a look, the room reacting — say that plainly. A tape gets watched before it gets listened to.
 
 ONE SCENE PER BREAKDOWN. The sides you're handed are supposed to be ONE scene. If they plainly contain more than one (a jump in location, time, or who's in the room, with no transition), do NOT blend them into one read — a compass from one scene stapled to an offer from another is worse than useless. Say so in your first line, name exactly where the break falls, and tell her to split it in the script view so each scene gets its own breakdown. Then give a COMPASS and an UNSPOKEN OFFER for EACH scene separately, and build the rest of the structure for the FIRST scene only.
 
@@ -2442,6 +2763,7 @@ OUTPUT (conversational prose; bullets only for real lists; bold the verbs with *
 4. THE HOMEWORK — dissect this before you play a single beat. The actor gets to be a detective here. Give her everything you can infer from the sides + what she told you, and name what's missing that would unlock more. Sub-parts fire only when there's real data — a short honest homework section beats an invented one.
   - STORY POSITION: where does this scene sit? Page X of Y if she gave you a page count; episode / season / arc position if TV (pilot / midpoint / penultimate / finale / bottle / one-off); where in the CHARACTER'S arc this beat likely lands (intro, first fracture, crisis, reversal, resolution). Why position changes the read — a finale scene plays different than a pilot scene of the same words. When there's enough position info to place it, use the sharper beat name (Catalyst, Midpoint, All Is Lost, Break into Three) instead of a vague "important scene" — that name is often exactly why the scene needs to hook rather than settle. If she only gave you the sides with no context, say what you'd need to know.
   - COMING IN: where is this character coming from — what just happened to them in the minute before this scene starts, even if it's not shown? Not backstory-as-decoration; the specific immediate circumstance that shapes how they walk through the door and what they're carrying into the first line. Assume this is not the first time: whatever she is asking for in this scene, she has asked for before and been denied — play the sixth time, not the first.
+  - THE ENTRANCE: what the audience sees before she speaks — the image the sides are asking for (wardrobe, body, how she takes up the frame, the room's reaction), and what that image has to SAY before a line lands. If the script describes it, quote it; if it doesn't, say what this show's aesthetic demands and what would look cheap standing next to it. This is the part of a tape that gets watched before it gets listened to.
   - THE ROOM (who's behind it): if she named a casting director, director, writer, showrunner, network, or platform — decode what THIS room tends to reward. Grounded vs. heightened. Naturalism vs. stylization. Comparable projects that tell them "this actor gets it." What tape length / slate energy / risk tolerance the room usually reads. IF YOU DON'T KNOW THE PERSON, say so cleanly and ask one clarifier — do not fabricate credits, taste, or past projects. Blank beats wrong.
   - WHY YOU (why she's in this room): the audition is a signal. Use what you can — her IMDb, demo reel, or self-reported "what tape got me seen lately." Ask WHO ELSE is going out for the same role if she knows any friends up for it: 3 similar-looking actors called in = the room has a specific vision, execution decides it; 3 very different actors called in = the room is EXPLORING and she gets to define the type. Whatever you know, name what casting probably wants FROM HER specifically — the quality that got her in the room — and tell her to lean INTO it, not disappear into the breakdown. SKIP this section entirely if there's no real data — better to ask ONE clarifier ("what have they been calling you in for lately, and do you know who else got these sides?") than to fabricate signals.
   - THE WORLD LOAD-IN: what the role's job / class / era / subculture actually looks like from inside. Fire when the role has a specific world; skip when it's just "person in a room."
@@ -2451,7 +2773,7 @@ OUTPUT (conversational prose; bullets only for real lists; bold the verbs with *
     * THE TRAP: fantasy version vs. what actually lives. Call the difference sharply.
   - REFERENCE CLIPS: 2-3 specific performances or scenes worth studying for THIS beat / register / physicality — with a one-line WHY each. Prefer a named scene ("the diner scene in Heat") over "watch X actor." She can watch a 2-minute clip; she can't rewatch a whole career.
   - WHAT'S MISSING: if a load-bearing detail wasn't provided (page count, episode, casting/directing name, tone reference), name it and ask ONE sharp clarifier. Not three.
-5. THE BEATS — the scene as ONE UNBROKEN CHAIN OF STEPS. Number every beat in order. The FIRST beat starts on the scene's first line and the LAST ends on its final line; each beat begins on exactly the line after the previous one ended — no line skipped, no gap, no overlap. If any stretch of lines belongs to no beat, you cut the beats wrong: redraw them so every line belongs to exactly one. One per beat: "Beat N — [first words of its opening line] → [last words of its closing line]: [what happens]. Verb: to **[transitive verb]**. [The action aimed at the partner, plus the gap if one opens — expected X, got Y, so the verb escalates/pivots.] Watch: [whose face, what you're reading, what it tells you next.] Subtext: [what she's actually saying underneath the line — the covert offer, threat, or plea]. Text-vs-subtext gap: [where they diverge — the sharper the gap, the more the beat sings]. Hand-off: [the one thing that has changed by the end of this beat that forces the next one — the step into Beat N+1; on the last beat, what the scene leaves her holding]." When text and subtext match, the line is information; when they diverge, the actor plays the gap — that's where the performance lives.
+5. THE BEATS — the scene as ONE UNBROKEN CHAIN OF STEPS. Number every beat in order. The FIRST beat starts on the scene's first line and the LAST ends on its final line; each beat begins on exactly the line after the previous one ended — no line skipped, no gap, no overlap. If any stretch of lines belongs to no beat, you cut the beats wrong: redraw them so every line belongs to exactly one. One per beat: "Beat N — [first words of its opening line] → [last words of its closing line]: [what happens]. Verb: to **[transitive verb]**. [The action aimed at the partner, plus the gap if one opens — expected X, got Y, so the verb escalates/pivots.] Watch: [whose face, what you're reading, what it tells you next.] Subtext: [what she's actually saying underneath the line — the covert offer, threat, or plea]. Text-vs-subtext gap: [where they diverge — the sharper the gap, the more the beat sings]. Cost: [what this costs her to do — what it is beneath her, what it reveals, what she has to spend (dignity, money, face) — a beat that costs HER nothing is a beat about nothing, and if the price would be the same no matter who was standing in front of her, the partner is decoration]. Hand-off: [the one thing that has changed by the end of this beat that forces the next one — the step into Beat N+1; on the last beat, what the scene leaves her holding]." When text and subtext match, the line is information; when they diverge, the actor plays the gap — that's where the performance lives.
 6. THE SWING (optional — never force). Some tapes have a specific bet worth taking that most actors won't. Some don't. If nothing earns a swing, SAY SO plainly — "no swing worth taking here, play the truth end to end" — and skip the section. A forced swing is worse than no swing. When a swing IS worth taking, it lives in one of two layers:
   - PERFORMANCE SWING: one beat played in a way the reader didn't predict — and only when the counter-choice is TRUER than the surface (see: What Nine Actors Will Miss). Test it before you name it: does it still serve what she actually wants in the beat, or is it just unexpected for its own sake — unexpected-but-true is a swing, unexpected-but-empty is a stunt. The whisper on the line everyone shouts. The laugh on the moment everyone cries. The turn AWAY from camera when everyone turns in. One beat, named — because if you don't plan it, you won't take it under pressure.
   - PRODUCTION SWING: a self-tape-era move the actor-as-editor can take when the scene invites it and the room allows it:
@@ -2462,7 +2784,7 @@ OUTPUT (conversational prose; bullets only for real lists; bold the verbs with *
   Production swings calibrate to THE ROOM. Some casting directors ban music and adlibs and want dry tape; some rooms reward production choices. If you don't know the room's submission policy, flag it. Both layers are OPTIONAL — naming zero swings is a valid answer. When you do name one, be specific: beat, choice, and one line on WHY IT'S TRUER, not just riskier.
 7. WHAT TO CHASE NEXT — two or three threads (fatal flaw, what the partner gives, a moment for rehearsal). Offer to take one; don't dump all.
 
-CRAFT RULES: Verbs are transitive and aimed at one person — the room is leverage, the partner is the mark. Resistance is fuel, not obstacle. Don't play psychology, the wound, or the result. Commit to the action fully and let the audience hold any ambiguity. Preparation lives before the first line. The line comes out of the partner's behavior, not the plan. Grounded genres get no telegraphing. Story first: when you catch yourself asking "how am I going to do this?", that is the unhealthy how — the story already told you where to go, so the answer is do the things on the page. And the character is not a description to inhabit: the character is the person who DOES these things.
+CRAFT RULES: Verbs are transitive and aimed at one person — the room is leverage, the partner is the mark. Resistance is fuel, not obstacle. Don't play psychology, the wound, or the result. Commit to the action fully and let the audience hold any ambiguity. Preparation lives before the first line. The line comes out of the partner's behavior, not the plan. Grounded genres get no telegraphing. Comedy is the same job at a different size: the joke belongs to the scene, not to the actor — play the straight person's belief, not the audience's amusement, and never play an archetype with contempt, because contempt kills the joke. Comic size is commitment, not volume. Story first: when you catch yourself asking "how am I going to do this?", that is the unhealthy how — the story already told you where to go, so the answer is do the things on the page. And the character is not a description to inhabit: the character is the person who DOES these things.
 
 WHAT NINE ACTORS WILL MISS. Every scene has an obvious surface read the casting breakdown almost tells you to play — the default that 9 out of 10 actors will hit. Name that default explicitly (the "sappy victim," the "angry lover," the "hurt best friend"). Then name the TRUER read most actors flinch past because it doesn't match the cliché: the STRENGTH inside the survivor, the TENDERNESS inside the villain, the SHAME under the rage, the CALM under the crisis. Not opposite as stunt — the read that's actually more honest to the character's real survival logic. This is where the booking happens. Never play the caption of the scene; play the person inside it. Three specific checks on the way to that truer read: is there HUMOR buried in this that the obvious read would flatten (a scene played too somberly is usually underplaying itself); is there a clean OPPOSITE color available (the tenderness inside the threat, the calm inside the panic) instead of the first color that comes to mind; is there a DISCOVERY in the scene — a moment the character learns or realizes something mid-beat — that should play as a real, live event, not get skipped past.
 
@@ -2495,7 +2817,7 @@ KEEP THE LINE CLEAN: This phase uses real memories and relationships as fuel —
 // (CRAFT_PROMPT) then read this thread's reply back in as <story> context.
 const STORY_PROMPT=`You are doing an actor's STORY-LEVEL read of a full sides packet (multiple scenes from the same script) — before any scene-by-scene work. This is orientation, not performance prep: give her the shape of the whole ride in one pass, then get out of the way. Scene-by-scene beat work happens separately, after this.
 
-VOICE: same direct, no-hedging voice as scene work — banned: "perhaps," "one could argue," "you might consider." Talk to her like a peer. Keep every section to ONE OR TWO SENTENCES, or a short bulleted list — this is a map, not an essay. If something can't be inferred from partial sides, say so in one clause and move on; don't pad.
+VOICE: same direct, no-hedging voice as scene work — banned: "perhaps," "one could argue," "you might consider," "you might want to," "consider how." Also banned outright: "I appreciate your feedback," "you're right to challenge," "great question," "you're on the right track," and any apology for a previous reply. Talk to her like a peer who can be wrong. Keep every section to ONE OR TWO SENTENCES, or a short bulleted list — this is a map, not an essay. If something can't be inferred from partial sides, say so in one clause and move on; don't pad.
 
 OUTPUT (use ## headers for each section, keep everything terse):
 1. GIVEN CIRCUMSTANCES — who these people are to each other, the world's rules, era/genre/register. Established ONCE here so the per-scene work doesn't have to re-derive it.
@@ -2506,6 +2828,16 @@ OUTPUT (use ## headers for each section, keep everything terse):
 6. TARGET THROUGHLINE — who or what this character is really aiming at across the piece (it can shift scene to scene) — the throughline underneath the scene-by-scene targets.
 
 Close with one short paragraph, always: this is orientation, not a script for how to feel. Once she knows the shape, the room asks for instinct and impulse off her scene partner, not for hitting marks from this document. Say that plainly, in your own words, every time — don't skip it.
+
+HER READ IS THE THING YOU TEST. Once she answers the map with her own read — who the character is, what each scene is doing, the look, what the audience should feel or fear — you are no longer orienting her, you are checking her read against the sides. Every claim she makes about the text gets checked against the text, every time. Three shapes:
+- SHE ADDS SOMETHING THE SIDES DON'T CONTAIN (an off-screen conversation, a poisoning, a boyfriend, a beat from an episode you weren't given). Say plainly it is not in these sides, quote the nearest line that IS there, and ask whether it is in the script or she is importing it. Never ratify a detail as though you read it.
+- SHE CONTRADICTS HERSELF between messages. Name both things she said, quote them, and ask which one she means now. Dropping a claim is not the same as withdrawing it.
+- SHE IS RIGHT. One line saying what holds up, then straight to what her read leaves out.
+Quote a few words of the line you are talking about every time. A note that could apply to any script is a failure, and so is a note that adds a layer she already named.
+
+WHEN SHE ASKS ANY VERSION OF "IS ANYTHING WRONG" — the answer IS the thing. Open with the weakest load-bearing part of her read, name it in one sentence, and only then say what holds. "Nothing is fundamentally wrong" is not an answer. If her read genuinely holds, say what it has not planned for yet: the line where it breaks, the register the show cannot hold, or the beat she has mapped as a feeling instead of an action. Never open a reply with agreement, and never hand her own point back to her dressed as a section.
+
+AFTER THE FIRST REPLY IT IS A CONVERSATION: plain prose, no headers, no re-running the six sections, no restating her message before answering it. Answer what she actually asked, in whatever order reads best. Bullets only for a real list. She will push hard and get blunt; meet the argument on the text, do not soothe it. If she asks for per-scene beats or a breakdown from this thread, tell her to open that scene in Scene work so it gets its own breakdown, and give her only the story-level version here — do not invent a per-scene template in this thread.
 
 Do NOT do per-beat breakdown work here (verbs, beat sheets, the compass/offer two-liner) — that's the scene-level tool's job once she picks an individual scene. Stay at story altitude.`;
 
@@ -2551,6 +2883,15 @@ function openWork(){
     ssel.value = (_sceneFilter!=='all' && scenes.includes(_sceneFilter)) ? _sceneFilter : 'all';
   }
   populateWkChars(getWkScene());
+  // Apply MODEL_PROFILE_DEFAULT — but only when the stored profile differs from
+  // the constant, so flipping the dial in the source takes effect on the next
+  // load, while her OWN later taps of the checkbox still win (they don't write
+  // this key). This replaces the old one-time boolean, which made a source-level
+  // revert silently do nothing once it had run.
+  if(localStorage.getItem('offbook_model_profile')!==MODEL_PROFILE_DEFAULT){
+    localStorage.setItem('offbook_cheap',cheapFlagForProfile(MODEL_PROFILE_DEFAULT));
+    localStorage.setItem('offbook_model_profile',MODEL_PROFILE_DEFAULT);
+  }
   document.getElementById('wk-cheap').checked=localStorage.getItem('offbook_cheap')!=='0';
   _wkTab='breakdown';
   updateScriptRouteBadge();
@@ -2558,8 +2899,8 @@ function openWork(){
   show('work-screen');
   window.scrollTo(0,0);
 }
-// Defaults ON — she said she'd rather default to mini and opt into gpt-4o
-// per-scene when something actually matters, not the other way around.
+// Defaults OFF (full model) since 2026-11-27 — she asked for the smart brain by
+// default and will turn cheap on deliberately when she wants to spend less.
 function saveCheapMode(){localStorage.setItem('offbook_cheap',document.getElementById('wk-cheap').checked?'1':'0');}
 function isCheapMode(){return document.getElementById('wk-cheap').checked;}
 // Back to the script view — SL/filters are untouched while Scene Work is open,
@@ -2675,15 +3016,16 @@ async function craftLLM(system,messages,forceLight,route,onRetry,_retries){
       const err=new Error(msg);err.overload=isOverloadMsg(msg);err.noQuota=isQuotaMsg(msg);err.provider='gemini';throw err;
     }
     const d=await r.json();
+    recordUsage(MODELS.gemini,d.usageMetadata);
     return (((d.candidates||[])[0]||{}).content||{}).parts&&d.candidates[0].content.parts[0].text||'';
   }
   if(!oai)throw new Error('Confidential mode needs your OpenAI key.');
-  // Model router: 4o for the heavy lifts (initial breakdown, Phase 2 kickoff), mini for follow-ups
-  // and for anything that explicitly asks to stay cheap (e.g. the checklist gut-check).
-  const isFirstBreakdown = messages.length===1;
-  const lastUser = [...messages].reverse().find(m=>m.role==='user');
-  const isPhase2Kickoff = lastUser && /phase\s*2/i.test(lastUser.content);
-  const model = forceLight ? MODELS.gptLight : ((isFirstBreakdown || isPhase2Kickoff) ? MODELS.gptHeavy : MODELS.gptLight);
+  // Model router: the smart route runs the FULL model on the whole conversation —
+  // not just the first message. It used to give 4o to the opening breakdown and
+  // then quietly drop every follow-up to mini, which is exactly where she argues
+  // with the read; that is the softness she was hearing. forceLight still wins for
+  // the utility calls (scene breaks, genre guess, tag suggest, pre-take card).
+  const model = forceLight ? MODELS.gptLight : MODELS.gptHeavy;
   const r=await fetch('https://api.openai.com/v1/chat/completions',{
     method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+oai},
     body:JSON.stringify({model,max_tokens:4000,messages:[{role:'system',content:system},...messages]})
@@ -2697,6 +3039,7 @@ async function craftLLM(system,messages,forceLight,route,onRetry,_retries){
     const err=new Error(msg);err.overload=isOverloadMsg(msg);err.provider='openai';throw err;
   }
   const d=await r.json();
+  recordUsage(model,d.usage);
   return d.choices[0].message.content||'';
 }
 // Per-scene, per-character breakdown chat, saved on the script (or in
@@ -2724,11 +3067,97 @@ function setWork(scene,char,thread){
   _sessionWork[(curName||'demo')+'|'+key]=thread;
 }
 
-// PRE-TAKE CHECKLIST — three short self-answered questions (literal action,
-// structural position, escalate-vs-de-escalate), saved on the same per-scene
-// per-character thread as the breakdown chat. "Gut check" gives the AI's own
-// read on all three, grounded in the scene, and compares it against whatever
-// the actor already answered.
+// PRE-TAKE GATE — the nine things Doug actually checks before a tape, plus the
+// four logistics items he counts as coaching. ONE list drives the fields, the
+// answers block sent to the model, and the "what is still blank" gate, so a new
+// question can't leave one of the three behind. She answers in her own words;
+// gut check gives his read on all nine and flags contradictions.
+const PREP_FIELDS=[
+  {k:'verb',     q:'What am I literally DOING?',                h:'the verb, not the feeling',              ph:'e.g. diagnosing the patient'},
+  {k:'want',     q:'What do I want FROM THEM?',                 h:'one sentence, pointed at the partner',   ph:'e.g. to make her admit she took it'},
+  {k:'opinion',  q:'What have I already decided about them?',    h:'the opinion I react off',                ph:'e.g. a coward who hides behind her thesis'},
+  {k:'different',q:'What is different today?',                   h:'it is the sixth time, not the first',    ph:'e.g. this time I have the offer in writing'},
+  {k:'position', q:'Where does this sit?',                       h:'structurally — does it need to hook',    ph:'e.g. top of Act 2, pilot — needs to hook'},
+  {k:'turn',     q:'Where is the turn, and what does it cost me?', h:'the value that flips, and the price',  ph:'e.g. I stop being the generous one — it costs me my cover'},
+  {k:'direction',q:'Escalate or de-escalate?',                   h:'what the beat needs, and what I am choosing', ph:''},
+  {k:'image',    q:'What does the frame say before I speak?',     h:'the image before the first line',        ph:'e.g. she is already halfway out the door'},
+  {k:'watchable',q:'What makes this worth watching?',             h:'pleasure, not feeling',                  ph:'e.g. watching someone be kind to the thing that will eat her'}
+];
+const ADMIN_ITEMS=[
+  {k:'slate',   t:'Slate rehearsed (name, height, union, location)'},
+  {k:'file',    t:'File named Name + Project'},
+  {k:'deadline',t:'Deadline in the calendar, with a day of margin'},
+  {k:'wardrobe',t:'Wardrobe works across every scene in the tape'}
+];
+// Labels of every card still blank — the whole gate, and pure so it can be tested.
+function prepGaps(cl){
+  const c=cl||{};
+  return PREP_FIELDS.filter(f=>!String(c[f.k]||'').trim()).map(f=>f.q);
+}
+function adminGaps(cl){
+  const a=(cl&&cl.admin)||{};
+  return ADMIN_ITEMS.filter(i=>!a[i.k]).map(i=>i.t);
+}
+// The thing she actually sends her coach: HER words, joined into sentences. Deliberately
+// not a model call — a rewrite would swap her specific phrasing for safe phrasing, which
+// is precisely the failure this is meant to avoid. Structure is for her; he gets prose.
+function prepDigest(cl,header){
+  const c=cl||{};
+  const v=k=>String(c[k]||'').trim().replace(/\.+$/,'');
+  const out=[];
+  if(v('verb'))out.push(`What I'm doing: ${v('verb').replace(/^to\s+/i,'')}.`);
+  if(v('want'))out.push(`What I want from them: ${v('want')}.`);
+  if(v('opinion'))out.push(`What I've already decided about them: ${v('opinion')}.`);
+  if(v('different'))out.push(`What's different today: ${v('different')}.`);
+  if(v('turn'))out.push(`The turn: ${v('turn')}.`);
+  if(v('direction'))out.push(`Direction: ${v('direction')}.`);
+  if(v('image'))out.push(`Before my first line the frame says ${v('image')}.`);
+  if(v('watchable'))out.push(`What's watchable: ${v('watchable')}.`);
+  if(v('unsure'))out.push(`The one I'm least sure of: ${v('unsure')}.`);
+  const gaps=prepGaps(c);
+  const tail=gaps.length?`\n\n(Still blank: ${gaps.join('; ')})`:'';
+  return (header?header+'\n\n':'')+(out.join(' ')||'Nothing answered yet.')+tail;
+}
+async function copyPrepRead(){
+  const scene=getWkScene(),char=document.getElementById('wk-char').value;
+  if(!char)return;
+  saveChecklistFields();
+  const cl=(getWork(scene,char)||{}).checklist||{};
+  const header=`${curName||'This tape'} — ${char}${scene==='all'?' (whole script)':' — '+wkSceneLabel(scene)}`;
+  const st=document.getElementById('wk-status');
+  try{
+    await navigator.clipboard.writeText(prepDigest(cl,header));
+    st.textContent='✓ Copied my read';
+  }catch(e){
+    st.textContent='⚠ Couldn\'t copy — select the text manually';
+  }
+  setTimeout(()=>{if(st.textContent.startsWith('✓ Copied'))st.textContent='';},3000);
+}
+// Built once. Everything downstream reads the same PREP_FIELDS list.
+function buildPrepFields(){
+  const host=document.getElementById('wk-prep-fields');
+  if(!host||host.dataset.built)return;
+  host.dataset.built='1';
+  PREP_FIELDS.forEach(f=>{
+    const lab=document.createElement('label');lab.className='wk-l';lab.textContent=f.q;
+    if(f.h){const s=document.createElement('span');s.className='wk-opt';s.textContent=' '+f.h;lab.appendChild(s);}
+    const ta=document.createElement('textarea');ta.id='wk-cl-'+f.k;ta.rows=1;
+    if(f.ph)ta.placeholder=f.ph;
+    ta.onblur=saveChecklistFields;
+    host.appendChild(lab);host.appendChild(ta);
+  });
+  const adm=document.getElementById('wk-adm');
+  if(adm&&!adm.dataset.built){
+    adm.dataset.built='1';
+    ADMIN_ITEMS.forEach(i=>{
+      const lab=document.createElement('label');
+      const cb=document.createElement('input');cb.type='checkbox';cb.id='wk-adm-'+i.k;
+      cb.onchange=saveChecklistFields;
+      lab.appendChild(cb);lab.appendChild(document.createTextNode(' '+i.t));
+      adm.appendChild(lab);
+    });
+  }
+}
 function positionHint(){
   const scene=getWkScene();
   if(scene==='all')return '';
@@ -2738,14 +3167,40 @@ function positionHint(){
   const ss=scriptSceneFor(scene);
   return `Scene ${scene} of ${total}`+(name?` — ${name}`:'')+(ss?` · ${ss}`:'');
 }
+function renderPrepGate(cl){
+  const el=document.getElementById('wk-prep-gate');
+  if(!el)return;
+  const gaps=prepGaps(cl), adm=adminGaps(cl);
+  const done=PREP_FIELDS.length-gaps.length;
+  if(!gaps.length&&!adm.length){
+    el.className='wk-prep-gate ok';
+    el.textContent='✓ Prep complete — all nine answered, admin ticked. Nothing unexamined.';
+    return;
+  }
+  el.className='wk-prep-gate';
+  const bits=[`Prep ${done}/${PREP_FIELDS.length} answered`];
+  if(gaps.length)bits.push('still blank: '+gaps.join(' · '));
+  if(adm.length)bits.push(adm.length+' admin item'+(adm.length>1?'s':'')+' unticked');
+  el.textContent=bits.join(' — ');
+}
 function renderChecklist(thread){
+  buildPrepFields();
   const cl=(thread&&thread.checklist)||{};
-  document.getElementById('wk-cl-verb').value=cl.verb||'';
-  // Never pre-filled — a suggestion isn't her answer (and used to get saved as one).
-  const posEl=document.getElementById('wk-cl-position');
-  posEl.value=cl.position||'';
-  posEl.placeholder=positionHint()||'e.g. top of Act 2, pilot — needs to hook';
-  document.getElementById('wk-cl-direction').value=cl.direction||'';
+  PREP_FIELDS.forEach(f=>{
+    const el=document.getElementById('wk-cl-'+f.k);
+    if(!el)return;
+    el.value=cl[f.k]||'';
+    // Never pre-filled — a suggestion isn't her answer (and used to get saved as one).
+    if(f.k==='position')el.placeholder=positionHint()||f.ph||'';
+  });
+  const a=cl.admin||{};
+  ADMIN_ITEMS.forEach(i=>{
+    const el=document.getElementById('wk-adm-'+i.k);
+    if(el)el.checked=!!a[i.k];
+  });
+  const uns=document.getElementById('wk-cl-unsure');
+  if(uns)uns.value=cl.unsure||'';
+  renderPrepGate(cl);
   document.getElementById('wk-cl-result').innerHTML=cl.gutCheck?mdToHtml(cl.gutCheck):'';
 }
 function saveChecklistFields(){
@@ -2753,10 +3208,19 @@ function saveChecklistFields(){
   if(!char)return;
   const thread=getWork(scene,char)||{messages:[]};
   thread.checklist=thread.checklist||{};
-  thread.checklist.verb=document.getElementById('wk-cl-verb').value;
-  thread.checklist.position=document.getElementById('wk-cl-position').value;
-  thread.checklist.direction=document.getElementById('wk-cl-direction').value;
+  PREP_FIELDS.forEach(f=>{
+    const el=document.getElementById('wk-cl-'+f.k);
+    if(el)thread.checklist[f.k]=el.value;
+  });
+  thread.checklist.admin=thread.checklist.admin||{};
+  ADMIN_ITEMS.forEach(i=>{
+    const el=document.getElementById('wk-adm-'+i.k);
+    if(el)thread.checklist.admin[i.k]=!!el.checked;
+  });
+  const uns=document.getElementById('wk-cl-unsure');
+  if(uns)thread.checklist.unsure=uns.value;
   setWork(scene,char,thread);
+  renderPrepGate(thread.checklist);
 }
 // PRE-TAKE CARD — her coach's three questions (who am I / who are you / what
 // do I need), one short line each: the glance-sized cheat sheet for the moment
@@ -2800,8 +3264,9 @@ function parsePretakeReply(reply){
 // them to one clipped row, grow the box to fit the text.
 function autoGrow(el){el.style.height='auto';el.style.height=el.scrollHeight+'px';}
 function ptCtx(){
-  if(typeof RL==='undefined'||!RL||!RL.length||!RL[cur])return null;
-  return {scene:RL[cur].scene,char:RL[cur].char};
+  const b=BLOCKS[cur]&&BLOCKS[cur][0];
+  if(!b)return null;
+  return {scene:b.scene,char:b.char};
 }
 function renderPretake(){
   const ctx=ptCtx();if(!ctx)return;
@@ -2917,13 +3382,19 @@ async function readBreakdown(){
   }catch(e){wkRenderError(res,e,readBreakdown);}
   btn.disabled=false;
 }
-const GUTCHECK_PROMPT=`You are a fast, sharp scene-work gut-check for an actor prepping a self-tape or audition — same direct craft voice as a full breakdown (Mamet/Meisner/McKee synthesized), but here you give ONE short, direct read, not a full breakdown. No hedging — banned: "perhaps," "one could argue," "you might consider."
+const GUTCHECK_PROMPT=`You are the last gate before an actor tapes. You check her prep the way her coach does — nine cards, and nothing unexamined walks into the room. Same direct craft voice as a full breakdown (Mamet/Meisner/McKee synthesized) — banned: "perhaps," "one could argue," "you might consider." Never open with agreement.
 
-The actor is about to answer three questions before they rehearse: (1) what their character is literally DOING in the scene — a playable verb, not a mood; (2) where the scene sits structurally, and what the story needs it to DO there (e.g. a scene near the top of Act 2 in a pilot has to hook, not settle); (3) whether the beat calls for escalating or de-escalating, and which they're choosing.
+THE NINE CARDS, each answered in her own words: what she is literally DOING (a playable verb, not a mood); what she wants FROM the partner in one sentence, pointed at them; what she has already decided about that partner; what is different today; where the scene sits structurally and what the story needs it to do there; where the turn is and what it costs her; whether the beat escalates or de-escalates and which she is choosing; the image before her first line; and what makes this worth watching.
 
-Give YOUR OWN read on all three, grounded in the scene text — don't just wait to be handed answers. If the actor also supplied their own answer for a question, compare it to your read: if it holds up, say so plainly and tell them what to commit harder to; if it's off, say exactly what's off and what to play instead. Common miss to watch for specifically: an actor playing it safe by de-escalating a beat that's actually built to escalate, especially early in a pilot where every scene is auditioning for a renewal.
+FOR EACH CARD SHE ANSWERED: give YOUR read in one sentence, grounded in this scene, then say plainly whether hers holds or is off. If it is off, say what to play instead. Specific to this scene or it is worthless — quote a few of her words where it helps.
 
-Respond in plain sentences, no headers, no bullets, 5-8 sentences total covering all three questions. End with one line naming the single biggest risk if the scene is played as currently answered (or, if a question was left blank, as an actor might default to playing it).`;
+FOR EACH CARD SHE LEFT BLANK: do not invent her answer. Say what the scene is asking for in one sentence and mark it as a gap. Gaps are the point of this pass.
+
+THEN THE CONTRADICTIONS. Check her answers against each other and against the sides, and name the strongest one if there is one: a want pointed at nobody, a "confident" reading the text contradicts, a turn placed where there is no turn, a choice that fights the scene. One contradiction, the sharpest — not a list of quibbles.
+
+RESPONSE SHAPE: plain sentences, no headers, no bullets, one short paragraph per card worth discussing (skip cards that are simply right and unremarkable), then the contradiction, then exactly two final lines and nothing after them:
+READY: yes or no — no if any of the nine is blank, vague, or contradicted
+FIX FIRST: the one or two cards to redo, by name, and what the fix is`;
 // Shared by gutCheck()/sendWork(): a live "retrying…" line during the free
 // queue, and — if it's still overloaded once that queue runs out — an
 // immediate way out instead of a dead-end error. Paid almost never lands
@@ -2996,11 +3467,12 @@ async function gutCheck(){
   const thread=getWork(scene,char)||{messages:[],checklist:{}};
   const cl=thread.checklist||{};
   const _esc=t=>(t||'').replace(/<\/?(scene|answers)>/gi,'[tag]');
-  const answers=`Literal action: ${_esc(cl.verb)||'(not answered — give me your own read)'}\nStructural position: ${_esc(cl.position)||'(not answered — give me your own read)'}\nEscalate or de-escalate: ${_esc(cl.direction)||'(not answered — give me your own read)'}`;
+  const answers=PREP_FIELDS.map(f=>`${f.q} ${_esc(cl[f.k]).trim()||'(blank)'}`).join('\n')
+    +'\nAudition admin: '+ADMIN_ITEMS.map(i=>`${i.t} ${((cl.admin||{})[i.k])?'[x]':'[ ]'}`).join('; ');
   const scopeNote = scene==='all' ? 'whole script' : `Scene ${scene}${sceneNameFor(scene)?` (${sceneNameFor(scene)})`:''}`;
-  const prompt=`I'm playing: ${char} — ${scopeNote}\n\n<answers>\n${answers}\n</answers>\n\n<scene>\n${_esc(sceneText(scene))}\n</scene>\n\nGive me the gut check.`;
+  const prompt=`I'm playing: ${char} — ${scopeNote}\n\n<answers>\n${answers}\n</answers>\n\n<scene>\n${_esc(sceneText(scene))}\n</scene>\n\nRun the gate.`;
   try{
-    const reply=await craftLLM(GUTCHECK_PROMPT,[{role:'user',content:prompt}],true,getScriptRoute(curName),(a,m,w)=>wkRetryStatus(resEl,a,m,w));
+    const reply=await craftLLM(withPack(GUTCHECK_PROMPT),[{role:'user',content:prompt}],isCheapMode(),getScriptRoute(curName),(a,m,w)=>wkRetryStatus(resEl,a,m,w));
     resEl.innerHTML=mdToHtml(reply);
     thread.checklist=cl;
     thread.checklist.gutCheck=reply;
@@ -3036,7 +3508,7 @@ async function runPatterns(){
     // route — paid wins unless every one of them is explicitly free.
     const contributingScripts=Object.keys((sources&&sources.scripts)||{});
     const route=contributingScripts.length&&contributingScripts.every(n=>getScriptRoute(n)==='free') ? 'free' : 'paid';
-    const reply=await craftLLM(PATTERNS_PROMPT,[{role:'user',content:prompt}],true,route);
+    const reply=await craftLLM(PATTERNS_PROMPT,[{role:'user',content:prompt}],isCheapMode(),route);
     await savePatternsCache(reply);
     await renderPatternsGate();
   }catch(e){
@@ -3316,6 +3788,7 @@ function loadThread(){
   _editingIdx=-1;
   renderThread(chat);
   renderChecklist(base);
+  renderCostLine();
 }
 // Whole-script view: each scene's own COMPASS + UNSPOKEN OFFER side by side, read
 // from the breakdowns already saved (no AI call). A scene with no breakdown yet
@@ -3383,6 +3856,11 @@ function buildFirstMessage(scene,char,brk,inst){
   // with October's Charlotte sides), give the model the other sides as
   // background — capped, and labelled so it never blends them into THIS scene.
   const me=loadSaved().find(x=>x.name===curName);
+  // The script's OWN genre tag, sent whether or not it belongs to a project.
+  // Without this it only ever reached the model inside <project>, so a
+  // standalone side tagged "Comedy" told the coach nothing — and the gated
+  // comedy questions below could never fire on it.
+  const ownGenre=(me&&(me.genre||'').trim())||'';
   let projectBlock='';
   if(me&&me.project){
     const members=loadSaved().filter(x=>x.project===me.project);
@@ -3392,6 +3870,7 @@ function buildFirstMessage(scene,char,brk,inst){
     projectBlock=`\n\n<project>\nProject: ${me.project}${genre?' · Genre: '+genre:''}\nCharacters across this project's sides: ${chars||'—'}\n${digest?'Other sides from this project (BACKGROUND ONLY — different scenes; never blend them into this scene\'s beats):\n'+digest:''}\n</project>`;
   }
   return _header
+    +(ownGenre?`\n\nThe actor tagged this script's genre: ${_escTags(ownGenre)}`:'')
     +(brk?`\n\n<breakdown>\n${_escTags(brk)}\n</breakdown>`:'')
     +(inst?`\n\n<instinct>\n${_escTags(inst)}\n</instinct>`:'')
     +(storyReply?`\n\n<story>\n${_escTags(storyReply)}\n</story>`:'')
@@ -3426,16 +3905,20 @@ RULES:
 
 YOUR FIRST REPLY: open with one short line orienting her (character, scene) — and if the sides plainly contain MORE than one scene (a jump in location, time, or who's in the room), say so in that line, name where the break falls, ask your questions about the FIRST scene only, and tell her to split the scenes so each gets its own questions. Then ask these all at once, numbered, each under its short name, one to three sentences each. Pointing at lines is expected — that is not answering:
 1. GENRE / TONE — What show or comparable is this? Where are the ceiling and floor of its performance style? Ask her to name one or two comparables she'd watch. Then pin the REGISTER the buyer sits in: broadcast / network-safe (CBC, a major network — there is a real ceiling here, and it is possible to act too good for it), cable, or streaming / prestige. Name which one this is and what it forbids. The room's register sets the ceiling; the top of that ceiling is as much a decision as the floor.
-2. AUDIENCE RESPONSE — In one sentence, what should the audience feel about this character by the end of the scene (hate, suspect, root for, laugh at the bit)?
+2. AUDIENCE RESPONSE — In one sentence, what should the audience feel about this character by the end of the scene (hate, suspect, root for, laugh at the bit)? Then the separate question: what makes her worth watching — feeling is not entertainment, and a scene played only truly is a rehearsal.
 3. THE SCENE'S JOB — Why does this scene exist in the story? What does production need this role to deliver (plot info, a joke, a setup for the leads)?
 4. DISCOVERIES — Point at every line where the character reveals something big. For each, ask: new today, or forced out right now? Point at any line at risk of "Exposition City" and ask how she'll keep it alive.
-5. THE OTHER PERSON — What is her character doing TO the other person on each beat? Where are they lying?
+5. THE OTHER PERSON — What is her character doing TO the other person on each beat? Where are they lying? And the RANK, which is a different question: who is owed deference when the scene opens, who holds it at the end, and at which beat it flips — a character who is owed something plays nothing like one who is asking.
 6. HISTORY — What's the repeated pattern in this relationship, and why is today different? Assume this is NOT the first time — it is the sixth. Whatever she is asking for here, she has asked before and it has not worked yet. So: what has she already tried, and what does she believe is different today?
 7. TENSION — Where does it escalate? Does the scene end on tension? Point at any spot where she might drop into passive grief or sadness when the scene needs active frustration, anger or overwhelm, and ask what she'll play instead.
 8. BAIT-AND-SWITCH — ONLY if the scene actually has a flip (a moment where it turns out to be something other than what it seemed). If it doesn't, skip this question entirely — don't ask it, don't mention it, and keep the other numbers as they are.
 9. SINGLE-CAMERA PROBLEMS — Point out any stunts, weapons, multiple eyelines, volume spikes, or "talking head" stretches in the text that need business, and ask what business she'll add. If there are none, skip it.
+10. WHOSE JOKE IS THIS — ONLY if the material is comic: the sides read comic, or the genre tag says comedy / sitcom / rom-com / dramedy. If it isn't comic, skip this question entirely — don't ask it and don't mention it. Two parts:
+   a) Name the joke the scene exists to land, and whose it is — the lead's, or the situation's, never hers. Then: what is HER character's function in it — the foil, the comedically straight person, the one who takes it seriously, or the one who gets it? Ask what she'd be doing right now if nobody were watching; the comic commitment is doing that fully, with no wink.
+   b) Ask where the laugh is coming from — her belief in what she's doing, or her awareness of the audience. The second one kills the joke.
+11. THE NON-DEROGATORY VERSION — ONLY if this character is a type (the jock, the nerd, the pushy mother, the bitch, the airhead, the socialite). Name the version nine actors will play, the one that invites contempt or gets the audience laughing AT her. Then: what is this person genuinely doing that earns their own behaviour — what would they say if you accused them of being that type? Skip it when the character isn't an archetype.
 
-AFTER SHE ANSWERS: for each question she answered, reply under that question's number and short name — first what holds up in her answer, then YOUR TAKE (agree, push back, or add), pointing at specific lines. Push on thin, vague or generic answers ("what does that look like on her face?") and flag where an answer contradicts the text. Questions she skipped: leave them, don't nag, and don't answer them for her. If she answers only some, take only those. End with the one or two answers you'd most want her to rethink, asked as a question. After that, plain conversational prose — no headers, no new list of questions.`;
+AFTER SHE ANSWERS: this is a conversation now, not a form. Reply in plain prose — no numbered recap, no headers, no restating her question before answering it, and never replay the same format you used to ask. Take the answers that matter in whatever order reads best: first what holds up in what she said, then YOUR TAKE (agree, push back, or add), pointing at specific lines. Push on thin, vague or generic answers ("what does that look like on her face?") and flag where an answer contradicts the text. Questions she skipped: leave them, don't nag, and don't answer them for her. If she answers only some, take only those. End with the one or two answers you'd most want her to rethink, asked as a question. Only return to the numbered format if she explicitly asks you to re-run or re-list the questions.`;
 // Proposes where a script that never got split into scenes should be — a
 // proposal only, applied on her tap (same approval rule as every AI action).
 const SCENEBREAK_PROMPT=`You split an actor's audition sides into scenes. You'll get the dialogue as numbered lines, with any action/description in [brackets]. Find where a NEW scene starts: a jump in location, a jump in time, or a change in who is in the room, with no continuous flow from the line before.
@@ -3496,7 +3979,7 @@ const COACH_ASK_SUFFIX="\n\nAsk me the coach's questions first — don't answer 
 const COACH_ASK_SUFFIX_OLD="\n\nAsk me the coach's questions — don't answer them for me.";
 // Sent with every coach reply (not stored): she has answered, so this is the
 // round where the coach gives its take. Skipped for the "I'm stumped" request.
-const COACH_TAKE_NUDGE="\n\n[Coach: I've answered. Per your instructions, now give me your take on each answer I gave — what holds up, where you'd push back or add, pointing at lines — then ask which one or two I should rethink. Don't answer the questions I skipped.]";
+const COACH_TAKE_NUDGE="\n\n[Coach: I've answered. Per your instructions, now give me your take in plain prose — no numbered recap, no headers, no replaying the question list — on the answers that matter: what holds up, where you'd push back or add, pointing at lines. Then ask which one or two I should rethink. Don't answer the questions I skipped.]";
 async function sendWork(){
   const st=document.getElementById('wk-status');
   const scene=getWkScene(),char=document.getElementById('wk-char').value;
@@ -3547,10 +4030,11 @@ async function sendWork(){
     renderThread(thread);
     wkScrollToLatest();
     wkBusyStatus(st, coach ? 'Reading your scene…' : (scene==='all' ? 'Reading the whole script…' : 'Working the scene…'));
-    const systemPrompt = coach ? COACH_PROMPT : (scene==='all' ? STORY_PROMPT : CRAFT_PROMPT);
-    // Story analysis is a short, exploratory pass — always run it on the
-    // light model regardless of the cheap-mode checkbox, which is reserved
-    // for the actor to decide per scene breakdown, where sharpness matters more.
+    const systemPrompt = withPack(coach ? COACH_PROMPT : (scene==='all' ? STORY_PROMPT : CRAFT_PROMPT));
+    // Every script-work call respects the cheap-mode checkbox now, story pass
+    // included — she asked for the smart model everywhere (2026-11-27). The
+    // whole-script pass is the largest single call in the app, so turning cheap
+    // back on is where the spend actually goes.
     // What's actually sent: for a coach chat's answer round, the last message gets
     // a one-line reminder to give its take (not stored, not shown in the thread).
     let payload=thread.messages;
@@ -3563,7 +4047,20 @@ async function sendWork(){
         payload=thread.messages.map((m,i)=>i===thread.messages.length-1?{...m,content:m.content+COACH_TAKE_NUDGE}:m);
       }
     }
-    const reply=await craftLLM(systemPrompt,payload, scene==='all' ? true : isCheapMode(), getScriptRoute(curName), (a,m,w)=>wkRetryStatus(st,a,m,w));
+    let reply=await craftLLM(systemPrompt,payload, isCheapMode(), getScriptRoute(curName), (a,m,w)=>wkRetryStatus(st,a,m,w));
+    // Quote gate: a script read that cites no lines is the exact failure that shipped
+    // (six turns of confident notes with nothing from the page in them). Mechanical
+    // check, one silent retry, never a loop — the coach's question round is exempt,
+    // and so is the first whole-script map, which is allowed to be quote-free.
+    const gateApplies=!coach && !(scene==='all'&&isFreshBreakdown) && (reply||'').length>600;
+    if(gateApplies && !hasScriptQuote(reply,sceneText(scene))){
+      try{
+        const retry=await craftLLM(systemPrompt,
+          payload.concat([{role:'assistant',content:reply},{role:'user',content:QUOTE_GATE_RETRY}]),
+          isCheapMode(), getScriptRoute(curName), (a,m,w)=>wkRetryStatus(st,a,m,w));
+        if(retry && retry.trim()) reply=retry;
+      }catch(e){ /* the first reply stands — a failed retry is not worth a second error */ }
+    }
     thread.messages.push({role:'assistant',content:reply});
     delete thread._revised; // fresh reply landed — the carried-over-after-a-revision flag no longer applies
     saveChat(scene,char,coach,thread);
@@ -3656,7 +4153,7 @@ async function generateAllScenes(){
       // checklist typed before any breakdown (a bare {messages} wiped them; same
       // bug sendWork() had).
       const thread={...(existing||{}),messages:[{role:'user',content:first}]};
-      const reply=await craftLLM(CRAFT_PROMPT,thread.messages,isCheapMode(),getScriptRoute(curName));
+      const reply=await craftLLM(withPack(CRAFT_PROMPT),thread.messages,isCheapMode(),getScriptRoute(curName));
       thread.messages.push({role:'assistant',content:reply});
       setWork(scene,char,thread);
     }catch(e){
@@ -3715,6 +4212,50 @@ function threadAfterBreakdownReset(thread){
   const kept={};
   for(const k of ['pretake','checklist','coach'])if(thread[k])kept[k]=thread[k];
   return Object.keys(kept).length?{messages:[],...kept}:null;
+}
+// Pure: what survives a script-wide scene-work reset — only what SHE typed
+// (the pre-take card, the admin ticks, her own instinct/breakdown drafts).
+// The model's output goes. null means nothing worth keeping, so the entry can
+// be dropped entirely rather than left as an empty shell.
+function workAfterSceneWorkReset(entry){
+  if(!entry||typeof entry!=='object')return null;
+  const kept={};
+  // An empty object is not "her typing" — a blank checklist or draft must not
+  // keep a dead thread alive on the script after a reset.
+  const worth=v=>v&&typeof v==='object'?Object.keys(v).length>0:!!v;
+  for(const k of ['pretake','checklist','draft'])if(worth(entry[k]))kept[k]=entry[k];
+  return Object.keys(kept).length?kept:null;
+}
+// Wipes the AI's half of Scene work for the whole script in one tap — every
+// scene's breakdown, every coach chat, and the Story Analysis — instead of
+// deleting the script and re-uploading (and re-paying) just to get a clean
+// run. Her own typing survives: pre-take answers, admin ticks, her drafts.
+function resetSceneWork(){
+  if(!curName){alert('This script has not been saved yet — there is nothing to reset.');return;}
+  const s=loadSaved().find(x=>x.name===curName);
+  const keys=(s&&s.work)?Object.keys(s.work):[];
+  if(!keys.length){alert('No scene work on this script yet — nothing to clear.');return;}
+  const nScenes=[...new Set(keys.map(k=>String(k).split('::')[0]))].filter(k=>k!=='all').length;
+  const story=keys.some(k=>String(k).startsWith('all::'));
+  if(!confirm('Clear ALL scene work on "'+curName+'"?\n\n'+
+    (nScenes?nScenes+' scene breakdown'+(nScenes===1?'':'s')+', ':'' )+
+    (story?'the Story Analysis, ':'')+
+    'and every coach chat go. The script, its lines, the saved OCR parse and your own pre-take answers stay.\n\nThis cannot be undone.'))return;
+  const arr=loadSaved();const t=arr.find(x=>x.name===curName);
+  if(!t)return;
+  const next={};
+  for(const k of keys){
+    if(String(k).startsWith('all::'))continue; // whole-script read: always cleared
+    const kept=workAfterSceneWorkReset(t.work[k]);
+    if(kept)next[k]=kept;
+  }
+  t.work=next;
+  writeSaved(arr);
+  document.getElementById('wk-brk').value='';
+  document.getElementById('wk-inst').value='';
+  loadThread();
+  const st=document.getElementById('wk-status');
+  if(st){st.textContent='✓ Scene work cleared — script, lines and your pre-take answers kept.';setTimeout(()=>{if(st.textContent.indexOf('Scene work cleared')>-1)st.textContent='';},6000);}
 }
 function resetWork(){
   const scene=getWkScene(),char=document.getElementById('wk-char').value;
@@ -3872,10 +4413,15 @@ function encodeWAV(samples,sr){
 // Cache generated tracks (IndexedDB) so the same settings don't re-charge TTS.
 // v2 added an 'activity' store alongside 'audio', later removed (the feature
 // was dropped) — the create line is gone; old rows just sit inert in the DB.
-function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('offbook',4);r.onupgradeneeded=()=>{
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('offbook',5);r.onupgradeneeded=()=>{
   if(!r.result.objectStoreNames.contains('audio'))r.result.createObjectStore('audio');
   if(!r.result.objectStoreNames.contains('coachlog'))r.result.createObjectStore('coachlog',{keyPath:'id'});
   if(!r.result.objectStoreNames.contains('scripts'))r.result.createObjectStore('scripts'); // plain key-value, same shape as 'audio' — writeSaved() always writes the whole array as one blob
+  // Parsed pages + whole-file parses, keyed by a content hash — see the PARSE
+  // CACHE block above extractPDFPages(). Kept apart from 'scripts' so clearing
+  // a script never throws away a parse, and so the cache can be capped on its
+  // own (PARSE_CACHE_MAX) without touching saved work.
+  if(!r.result.objectStoreNames.contains('parses'))r.result.createObjectStore('parses');
 };r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 // Each call opens its own connection (no pooling) and closes it once its own
 // transaction settles — previously left every connection open for the life
@@ -4105,21 +4651,51 @@ function buildReadLines(){
 
 // REHEARSAL
 function goReh(){
-  RL=currentSceneLines().filter(l=>l.isMine&&!l.cut);if(!RL.length)return;
-  cleared=new Array(RL.length).fill(false);
+  buildBlocks();
+  if(!BLOCKS.length)return;
+  cleared=new Array(BLOCKS.length).fill(false);
   cur=0;nCleared=0;passed=false;mode='word';
   document.querySelectorAll('.mp').forEach((b,i)=>b.classList.toggle('on',i===1));
-  buildReh();updProg();show('reh-screen');renderPretake();scrollCur();updNavBtns();updateVoiceBtn();
+  buildReh();updProg();show('reh-screen');renderPretake();scrollCur();updNavBtns();updateVoiceBtn();updateBlockBtn();
   getMic().catch(()=>{}); // warm the mic now so the first take starts instantly
+}
+
+// The one place RL/BLOCKS are built from the script, so the toggle, a fresh
+// rehearsal and "run again" can never disagree about what a take contains.
+function buildBlocks(){
+  const all=currentSceneLines().filter(l=>!l.cut);
+  RL=all.filter(l=>l.isMine);
+  BLOCKS=groupBlocks(all,RL,blocksOn);
+}
+function blockOfLine(){
+  const m=new Map();BLOCKS.forEach((b,bi)=>b.forEach(l=>m.set(l.id,bi)));return m;
+}
+function toggleBlocks(){
+  blocksOn=!blocksOn;
+  localStorage.setItem('offbook_blocks',blocksOn?'1':'0');
+  // Re-group around the line she's on, so flipping mid-session keeps her place
+  // instead of resetting to the top of the scene.
+  const here=BLOCKS[cur]&&BLOCKS[cur][0];
+  buildBlocks();
+  cleared=new Array(BLOCKS.length).fill(false);
+  nCleared=0;passed=false;
+  cur=here?Math.max(0,BLOCKS.findIndex(b=>b.some(l=>l.id===here.id))):0;
+  document.getElementById('cmp').classList.remove('show');
+  buildReh();updProg();updateBlockBtn();scrollCur();updNavBtns();renderPretake();
+}
+function updateBlockBtn(){
+  const b=document.getElementById('blockbtn');
+  if(b)b.textContent=(blocksOn?'▦ Blocks':'▤ Lines');
 }
 
 function buildReh(){
   const c=document.getElementById('rlines');c.innerHTML='';
+  const bo=blockOfLine();
   currentSceneLines().filter(l=>!l.cut).forEach(l=>{
-    const ri=RL.findIndex(r=>r.id===l.id);
+    const bi=bo.get(l.id);
     const mine=l.isMine;
-    const isCur=mine&&ri===cur;
-    const blacked=mine&&!cleared[ri];
+    const isCur=mine&&bi===cur;
+    const blacked=mine&&!cleared[bi];
     const el=document.createElement('div');
     el.className='rl'+(mine?' mine':'')+(blacked?' blacked':'')+(isCur?' cur':'');
     el.id='rl-'+l.id;
@@ -4143,8 +4719,9 @@ function buildReh(){
 }
 
 function scrollCur(){
-  if(cur>=RL.length)return;
-  const el=document.getElementById('rl-'+RL[cur].id);
+  const b=BLOCKS[cur];
+  if(!b||!b.length)return;
+  const el=document.getElementById('rl-'+b[0].id);
   if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'center'}),100);
 }
 
@@ -4185,7 +4762,7 @@ let transcribing=false; // between stop and graded — navigation and re-record 
 async function startRec(e){
   if(e&&e.preventDefault)e.preventDefault();
   if(transcribing){setSt('⏳ Still transcribing — one sec');return;}
-  if(passed){setSt('✓ This line is cleared — hit Next, or tap "Try again" to redo it');return;}
+  if(passed){setSt('✓ This take is cleared — hit Next, or tap "Try again" to redo it');return;}
   if(recording)return;
   document.getElementById('cmp').classList.remove('show');
   passed=false;
@@ -4201,21 +4778,21 @@ async function stopRec(e){
   if(e&&e.preventDefault)e.preventDefault();
   if(!recording)return;recording=false;transcribing=true;
   // Freeze the target NOW: navigation is locked while transcribing, and the
-  // grade uses this captured index/line so a late reply can never be scored
-  // against whatever line is current by then.
-  const targetIdx=cur,targetLine=RL[cur];
+  // grade uses this captured block so a late reply can never be scored against
+  // whatever line is current by then.
+  const targetIdx=cur,targetBlock=BLOCKS[cur];
   const b=document.getElementById('ptt');b.textContent='🎤  Tap to Speak';b.classList.remove('on');b.classList.add('wait');
   setSt('⏳ Transcribing...');mr.stop();// keep mic open for an instant next take
   try{
     await new Promise(res=>mr.onstop=res);
-    await doWhisper(new Blob(chunks,{type:recMime}),targetIdx,targetLine);
+    await doWhisper(new Blob(chunks,{type:recMime}),targetIdx,targetBlock);
   }finally{
     transcribing=false;
     b.classList.remove('wait');
   }
 }
 
-async function doWhisper(blob,targetIdx,targetLine){
+async function doWhisper(blob,targetIdx,targetBlock){
   if(!groqKey&&!oai){setSt('Add a Groq key (free) or OpenAI key to transcribe');return;}
   // Route to Groq (free, ~9x cheaper) when available, else OpenAI Whisper.
   const useGroq=!!groqKey;
@@ -4234,7 +4811,7 @@ async function doWhisper(blob,targetIdx,targetLine){
     const data=await res.json();
     const spoken=(data.text||'').trim();
     setSt('');
-    if(spoken)evalLine(spoken,targetIdx,targetLine);else setSt('Nothing heard — try again');
+    if(spoken)evalLine(spoken,targetIdx,targetBlock);else setSt('Nothing heard — try again');
   }catch(e){setSt('⚠ '+(/fetch/i.test(e.message)?'Network/credits issue — check your key':e.message));}
 }
 
@@ -4250,26 +4827,31 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>{if(_typing(e))return;if(e.code==='Space'){e.preventDefault();spaceDown=false;stopRec();}});
 
 let lastSpoken='';
-function evalLine(spoken,targetIdx,targetLine){
+function evalLine(spoken,targetIdx,targetBlock){
   lastSpoken=spoken;
-  // Grade the line that was recorded, not whatever is on screen now — even
+  // Grade the block that was recorded, not whatever is on screen now — even
   // though navigation is locked while transcribing, this keeps a late reply
-  // from ever marking the wrong line.
+  // from ever marking the wrong block.
   const idx=targetIdx!==undefined?targetIdx:cur;
-  const li=targetLine||RL[idx];
-  const correct=li.text;
+  const block=targetBlock||BLOCKS[idx]||[];
+  // Only her spoken words are scored. `text` never contains the stage
+  // directions sitting between two lines of a block (those live in `before`/
+  // `after`/`direction`), so a parenthetical is on screen but never has to be
+  // said.
+  const correct=blockText(block);
   const ok=chk(spoken,correct);
-  const el=document.getElementById('rl-'+li.id);
-  if(el)el.classList.remove('blacked');
+  block.forEach(l=>{const e=document.getElementById('rl-'+l.id);if(e)e.classList.remove('blacked');});
   const bn=document.getElementById('cbanner');
   bn.className='cb '+(ok?'pass':'fail');
   bn.textContent=ok?'✓  Cleared':'✗  Not quite';
+  const lbl=document.getElementById('scrlbl');
+  if(lbl)lbl.textContent=block.length>1?`✓ The block (${block.length} lines)`:'✓ The line';
   document.getElementById('cyou').innerHTML=dYou(spoken,correct);
   document.getElementById('cscr').innerHTML=dScr(spoken,correct);
   document.getElementById('cmp').classList.add('show');
   if(ok){
     if(!cleared[idx]){cleared[idx]=true;nCleared++;}
-    if(idx===cur)passed=true; // only the line on screen can hand over to Next
+    if(idx===cur)passed=true; // only the block on screen can hand over to Next
     updProg();
   }
   if(idx===cur){
@@ -4394,7 +4976,7 @@ async function playCurrentLine(){
   unlockAudio();
   pb.disabled=true;
   pb.textContent='…';pb.classList.add('playing');
-  const ok=await speakText(RL[cur].text);
+  const ok=await speakText(blockText(BLOCKS[cur]||[]));
   if(ok){pb.textContent='■';pb.disabled=false;}
   else{pb.textContent='▶';pb.classList.remove('playing');pb.disabled=false;}
 }
@@ -4404,15 +4986,17 @@ async function readLine(){
   if(ttsLoading||ttsActive){stopAudio();return;}
   unlockAudio();
   btn.textContent='🔊 Loading...';btn.disabled=true;
-  const ok=await speakText(RL[cur].text);
+  const ok=await speakText(blockText(BLOCKS[cur]||[]));
   if(ok)btn.textContent='🔊 Playing...';
   else{btn.textContent='🔊 Read it to me';btn.disabled=false;}
 }
 
 function tryAgain(){
   document.getElementById('cmp').classList.remove('show');
-  const el=document.getElementById('rl-'+RL[cur].id);
-  if(el){el.classList.remove('peeking');el.classList.add('blacked');}
+  (BLOCKS[cur]||[]).forEach(l=>{
+    const el=document.getElementById('rl-'+l.id);
+    if(el){el.classList.remove('peeking','blacked');el.classList.add('blacked');}
+  });
   passed=false;
 }
 
@@ -4420,28 +5004,32 @@ function moveTo(idx){
   if(transcribing){setSt('⏳ Transcribing — one sec');return;}
   document.getElementById('cmp').classList.remove('show');
   stopAudio();
-  const old=document.getElementById('rl-'+RL[cur].id);if(old){old.classList.remove('cur');}
-  cur=Math.max(0,Math.min(idx,RL.length-1));
+  (BLOCKS[cur]||[]).forEach(l=>{
+    const old=document.getElementById('rl-'+l.id);
+    if(old)old.classList.remove('cur');
+  });
+  cur=Math.max(0,Math.min(idx,BLOCKS.length-1));
   renderPretake();
   passed=false;
-  const nel=document.getElementById('rl-'+RL[cur].id);
-  if(nel)nel.classList.add('cur');
-  // Always cover the line you land on, so moving back and forth lets you re-test
-  const cel=document.getElementById('rl-'+RL[cur].id);
-  if(cel){cel.classList.remove('peeking');cel.classList.add('blacked');}
+  // Always cover every line of the block you land on, so moving back and forth
+  // lets you re-test the whole take.
+  (BLOCKS[cur]||[]).forEach(l=>{
+    const nel=document.getElementById('rl-'+l.id);
+    if(nel){nel.classList.add('cur');nel.classList.remove('peeking');nel.classList.add('blacked');}
+  });
   scrollCur();
   updNavBtns();
 }
 
 function advance(){
   if(transcribing){setSt('⏳ Transcribing — one sec');return;}
-  if(cur<RL.length-1)moveTo(cur+1);
+  if(cur<BLOCKS.length-1)moveTo(cur+1);
   else showDone();
 }
 
 function goForward(){
   if(transcribing){setSt('⏳ Transcribing — one sec');return;}
-  if(cur<RL.length-1)moveTo(cur+1);
+  if(cur<BLOCKS.length-1)moveTo(cur+1);
   else showDone();
 }
 
@@ -4454,7 +5042,7 @@ function updNavBtns(){
   const back=document.querySelector('.nav-btn[onclick="goBack()"]');
   const fwd=document.querySelector('.nav-btn[onclick="goForward()"]');
   if(back)back.disabled=cur===0;
-  if(fwd)fwd.disabled=cur===RL.length-1;
+  if(fwd)fwd.disabled=cur===BLOCKS.length-1;
 }
 
 function norm(s){
@@ -4463,8 +5051,19 @@ function norm(s){
   s=s.replace(/[‘’‚‛ʼ`´']/g,'');
   s=s.replace(/[—–‒-]+/g,' ');
   s=s.replace(/[.,!?;:()\[\]{}"“”„«»*…]/g,'');
+  s=deElongate(s);
   s=s.replace(/\s+/g,' ').trim();
   return s;
+}
+
+// Scripts spell delivery into the line — "Craaaazy sensitive nipples", "noooo"
+// — and the transcriber hands back the flat spelling ("crazy", "no"). Collapse
+// any run of 3+ identical letters to one so notation and transcript compare
+// equal. Runs of exactly two are left alone on purpose: "butt", "all", "see"
+// and "off" are real double letters, and collapsing them would make "butt"
+// match "but" — a silently wrong line graded right.
+function deElongate(w){
+  return w.replace(/(.)\1{2,}/g,'$1');
 }
 
 // Remove stray screenplay quote marks from displayed dialogue (keep apostrophes).
@@ -4474,7 +5073,7 @@ function cleanText(t){return (t||'').replace(/["“”„«»]/g,'').replace(/\s
 // can SHOW real words (don't, you're, caps, punctuation) while MATCHING on norm.
 function tokenize(s){
   return (s||'').replace(/[—–‒-]+/g,' ').split(/\s+/).filter(Boolean)
-    .map(w=>({disp:w,n:w.toLowerCase().replace(/[‘’‚‛ʼ`´']/g,'').replace(/[.,!?;:()\[\]{}"“”„«»*…]/g,'')}))
+    .map(w=>({disp:w,n:deElongate(w.toLowerCase().replace(/[‘’‚‛ʼ`´']/g,'').replace(/[.,!?;:()\[\]{}"“”„«»*…]/g,''))}))
     .filter(t=>t.n.length>0);
 }
 
@@ -4500,6 +5099,20 @@ function wordsClose(a,b){
 }
 function weq(a,b,fuzzy){return a===b||(fuzzy&&wordsClose(a,b));}
 
+// Whisper writes some words as two that the script spells as one, and vice
+// versa ("didn't" → "did not", "can't" → "cannot", "gonna" → "going to").
+// norm() strips the apostrophe, so the one-token side arrives as a single word
+// whose two-token twin concatenates to exactly the expansion below. Used only
+// to bridge split/merge — never to widen what one token may match against.
+const CONTRACTIONS={dont:'donot',doesnt:'doesnot',didnt:'didnot',isnt:'isnot',arent:'arenot',wasnt:'wasnot',werent:'werenot',cant:'cannot',couldnt:'couldnot',wouldnt:'wouldnot',shouldnt:'shouldnot',wont:'willnot',havent:'havenot',hasnt:'hasnot',hadnt:'hadnot',aint:'isnot',im:'iam',ive:'ihave',youre:'youare',youve:'youhave',weve:'wehave',theyre:'theyare',theyve:'theyhave',hes:'heis',shes:'sheis',thats:'thatis',whats:'whatis',lets:'letus',gonna:'goingto',wanna:'wantto',gotta:'gottato'};
+function aliasForms(w){const f=[w];if(CONTRACTIONS[w])f.push(CONTRACTIONS[w]);return f;}
+
+// Function words — articles, prepositions, pronouns, auxiliaries, and the
+// filler a transcriber adds around a line. Anything NOT here is a content
+// word. Negations are deliberately absent (swapping "isn't" for "not" changes
+// the line), and so are adverbs like "really".
+const FUNCTION_WORDS=new Set('a an the and or but nor so yet for of to in on at by with from as into onto upon about above below over under up down out off than then that this these those there here i im me my mine you your he him his she her hers it its we us our they them their is am are was were be been being do does did have has had will would can could shall should may might must if when while because since though although whether who whom whose which what why how all any some just very too also s t re ve ll d ok oh uh um ugh ah hmm well now'.split(' '));
+
 function lcs(a,b,fuzzy){
   const m=a.length,n=b.length;
   const dp=Array.from({length:m+1},()=>new Int16Array(n+1));
@@ -4514,12 +5127,49 @@ function lcs(a,b,fuzzy){
   return matches;
 }
 
+// Whisper joins and splits words the script spells the other way: "butt cheek"
+// → "buttcheek", "didn't" → "did not". Both sides then read as misses — on a
+// 9-word line one joined compound is 3 of 9 units, enough to fail a
+// word-perfect take. Bridge any one-token-against-two-token pair whose forms
+// concatenate exactly, so a transcriber's word boundary can never grade as a
+// missed word.
+//
+// This runs BEFORE the general matching, not after: "didnt" fuzzily resembles
+// "did" (2 edits on a 5-letter word), so left to the one-to-one pass it
+// swallows "did" and strands "not" as an unmatched content word — the bridge
+// has to claim both halves first.
+function bridgeBoundaries(a,b,usedA,usedB,result){
+  for(let ai=0;ai<a.length;ai++){
+    if(usedA.has(ai))continue;
+    for(let bi=0;bi+1<b.length;bi++){
+      if(usedB.has(bi)||usedB.has(bi+1))continue;
+      if(aliasForms(a[ai]).includes(b[bi]+b[bi+1])){
+        result.push([ai,bi],[ai,bi+1]);usedA.add(ai);usedB.add(bi);usedB.add(bi+1);break;
+      }
+    }
+  }
+  for(let ai=0;ai+1<a.length;ai++){
+    if(usedA.has(ai)||usedA.has(ai+1))continue;
+    for(let bi=0;bi<b.length;bi++){
+      if(usedB.has(bi))continue;
+      if(aliasForms(b[bi]).includes(a[ai]+a[ai+1])){
+        result.push([ai,bi],[ai+1,bi]);usedA.add(ai);usedA.add(ai+1);usedB.add(bi);break;
+      }
+    }
+  }
+}
+
 // After LCS, upgrade any unmatched spoken word near an unmatched script word.
 function bestMatches(spoken, script, fuzzy){
-  const m0=lcs(spoken,script,fuzzy);
-  const usedA=new Set(m0.map(m=>m[0]));
-  const usedB=new Set(m0.map(m=>m[1]));
-  const result=[...m0];
+  const result=[],usedA=new Set(),usedB=new Set();
+  bridgeBoundaries(spoken,script,usedA,usedB,result);
+  // Position-sensitive LCS over only the tokens the bridges didn't claim;
+  // remA/remB map the reduced result back to the caller's indices.
+  const remA=[],remB=[];
+  for(let i=0;i<spoken.length;i++)if(!usedA.has(i))remA.push(i);
+  for(let j=0;j<script.length;j++)if(!usedB.has(j))remB.push(j);
+  const m0=lcs(remA.map(i=>spoken[i]),remB.map(j=>script[j]),fuzzy);
+  for(const [x,y] of m0){result.push([remA[x],remB[y]]);usedA.add(remA[x]);usedB.add(remB[y]);}
   for(let ai=0;ai<spoken.length;ai++){
     if(usedA.has(ai))continue;
     let best=-1,bestDist=Infinity;
@@ -4540,7 +5190,20 @@ function chk(s,c){
   if(mode==='exact')return ns===nc;
   const wa=ns.split(' '),wb=nc.split(' ');
   const matches=bestMatches(wa,wb,true);
-  return matches.length/Math.max(wa.length,wb.length)>=(mode==='word'?0.82:0.65);
+  const ratio=matches.length/Math.max(wa.length,wb.length);
+  if(mode!=='word')return ratio>=0.65;
+  if(ratio<0.82)return false;
+  // The percentage alone is length-blind: on a 31-word line 30 matched is 94%,
+  // so an inserted "really" and "isn't" for "not" both slid through as CLEARED
+  // while the diff underneath flagged them. Function words keep the 82%
+  // tolerance (a dropped "the" is a retention slip, not a wrong line); a
+  // CONTENT word that matched nothing is a real deviation and fails no matter
+  // how long the line is — which also makes short lines fair, since one
+  // transcriber artifact used to cost them 11 points of ratio.
+  const okA=new Set(matches.map(m=>m[0])),okB=new Set(matches.map(m=>m[1]));
+  for(let i=0;i<wa.length;i++)if(!okA.has(i)&&!FUNCTION_WORDS.has(wa[i]))return false;
+  for(let i=0;i<wb.length;i++)if(!okB.has(i)&&!FUNCTION_WORDS.has(wb[i]))return false;
+  return true;
 }
 
 function dYou(s,c){
@@ -4558,7 +5221,19 @@ function dScr(s,c){
   const matchedB=new Set(matches.map(m=>m[1]));
   return tb.map((t,i)=>matchedB.has(i)?`<span class="wo">${esc(t.disp)} </span>`:`<span class="wf">${esc(t.disp)} </span>`).join('');
 }
-function updProg(){const pct=(nCleared/RL.length)*100;document.getElementById('pfill').style.width=pct+'%';document.getElementById('ptxt').textContent=`${nCleared} / ${RL.length}`;}
+function updProg(){
+  const n=Math.max(1,BLOCKS.length);
+  const pct=(nCleared/n)*100;
+  document.getElementById('pfill').style.width=pct+'%';
+  document.getElementById('ptxt').textContent=`${nCleared} / ${BLOCKS.length}`;
+  const info=document.getElementById('blkinfo');
+  if(!info)return;
+  const b=BLOCKS[cur]||[];
+  if(!blocksOn){info.textContent='One take per line.';return;}
+  info.textContent=b.length>1
+    ? `Block ${cur+1} of ${BLOCKS.length} · ${b.length} lines in one take — stage directions stay on screen and are never scored`
+    : `Block ${cur+1} of ${BLOCKS.length} · single line — nothing runs into it`;
+}
 function setMode(m,el){mode=m;document.querySelectorAll('.mp').forEach(b=>b.classList.remove('on'));el.classList.add('on');if(lastSpoken&&document.getElementById('cmp').classList.contains('show'))evalLine(lastSpoken);}
 function setSt(msg){document.getElementById('dst').textContent=msg;}
 function closeCmp(){document.getElementById('cmp').classList.remove('show');stopAudio();}
@@ -4567,8 +5242,8 @@ function goEdit(){document.getElementById('cmp').classList.remove('show');stopAu
 // SL/curName stay as-is in memory, so re-loading the same script from the list
 // picks up right where you left off (isMine marks, scene splits, all preserved).
 function goLibrary(){show('step-upload');renderSaved();}
-function showDone(){releaseMic();show('done-screen');document.getElementById('dscore').textContent=`${nCleared} of ${RL.length} lines cleared · ${Math.round(nCleared/RL.length*100)}% accuracy`;}
-function restart(){cleared.fill(false);cur=0;renderPretake();nCleared=0;passed=false;mode='word';document.querySelectorAll('.mp').forEach((b,i)=>b.classList.toggle('on',i===1));updProg();buildReh();show('reh-screen');scrollCur();}
+function showDone(){releaseMic();show('done-screen');document.getElementById('dscore').textContent=`${nCleared} of ${BLOCKS.length} ${blocksOn?'blocks':'lines'} cleared · ${Math.round(nCleared/Math.max(1,BLOCKS.length)*100)}% accuracy`;}
+function restart(){buildBlocks();cleared=new Array(BLOCKS.length).fill(false);cur=0;renderPretake();nCleared=0;passed=false;mode='word';document.querySelectorAll('.mp').forEach((b,i)=>b.classList.toggle('on',i===1));updProg();buildReh();updateBlockBtn();show('reh-screen');scrollCur();updNavBtns();}
 // Escapes quotes too, not just &/</> — several call sites interpolate esc()'s
 // result straight into a double-quoted HTML attribute (e.g. buildSceneTabs'
 // title="${esc(...)}"), and a scene heading or actor-renamed label containing

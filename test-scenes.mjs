@@ -76,9 +76,14 @@ const CRAFT_PROMPT = extractPrompt('CRAFT_PROMPT');
 const SCENEBREAK_PROMPT = extractPrompt('SCENEBREAK_PROMPT');
 const BREAKDOWN_READ_PROMPT = extractPrompt('BREAKDOWN_READ_PROMPT');
 const STORY_PROMPT = extractPrompt('STORY_PROMPT');
+const COACH_PACK = extractPrompt('COACH_PACK');
+const GUTCHECK_PROMPT = extractPrompt('GUTCHECK_PROMPT');
 
 const scope = new Function(`
   ${extractFn('norm')}
+  ${extractFn('deElongate')}
+  ${extractConst('CONTRACTIONS')}
+  ${extractFn('aliasForms')}
   ${extractFn('cleanChar')}
   ${extractFn('sceneFingerprint')}
   ${extractFn('findMergeCandidate')}
@@ -88,6 +93,7 @@ const scope = new Function(`
   ${extractFn('wordsClose')}
   ${extractFn('weq')}
   ${extractFn('lcs')}
+  ${extractFn('bridgeBoundaries')}
   ${extractFn('bestMatches')}
   ${extractFn('sceneTokens')}
   ${extractFn('bestFuzzySceneMatch')}
@@ -111,6 +117,13 @@ const scope = new Function(`
   ${extractConst('COACH_ASK_SUFFIX')}
   ${extractConst('COACH_ASK_SUFFIX_OLD')}
   ${extractConst('COACH_TAKE_NUDGE')}
+  ${extractFn('hasScriptQuote')}
+  ${extractConst('QUOTE_GATE_RETRY')}
+  ${extractConst('PREP_FIELDS')}
+  ${extractConst('ADMIN_ITEMS')}
+  ${extractFn('prepGaps')}
+  ${extractFn('adminGaps')}
+  ${extractFn('prepDigest')}
   ${extractFn('parseSceneBreaks')}
   ${extractFn('parseCoachQuestions')}
   ${extractFn('buildCoachAnswerMessage')}
@@ -124,6 +137,17 @@ const scope = new Function(`
   ${extractFn('playingChars')}
   ${extractFn('projectDigest')}
   ${extractFn('pickCarriedProject')}
+  ${extractFn('hashStr')}
+  ${extractConst('PRICES')}
+  ${extractFn('priceFor')}
+  ${extractFn('costOfCall')}
+  ${extractFn('usageCost')}
+  ${extractFn('fmtUsd')}
+  ${extractFn('ocrEstimateCents')}
+  ${extractFn('workAfterSceneWorkReset')}
+  ${extractFn('costAdd')}
+  ${extractConst('MODEL_PROFILE_DEFAULT')}
+  ${extractFn('cheapFlagForProfile')}
   ${extractFn('joinRowItems')}
   ${extractFn('cleanPageText')}
   ${extractFn('isSlugline')}
@@ -140,6 +164,8 @@ const scope = new Function(`
   ${extractFn('getWork')}
   let _sceneFilter='all';
   ${extractFn('currentSceneLines')}
+  ${extractFn('groupBlocks')}
+  ${extractFn('blockText')}
   ${extractFn('sceneText')}
   let _logView='date';
   ${extractFn('logGroupKey')}
@@ -148,9 +174,9 @@ const scope = new Function(`
   ${extractFn('setWork')}
   ${extractFn('wkChat')}
   ${extractFn('saveChat')}
-  return { COACH_ASK_SUFFIX, COACH_ASK_SUFFIX_OLD, COACH_TAKE_NUDGE, norm, cleanChar, sceneFingerprint, findMergeCandidate, computeSavedUpdate, sceneTokens, bestFuzzySceneMatch, carryLineFlags, isOverloadMsg, isQuotaMsg, nextRetryDecision, FREE_RETRY_BACKOFF, recomputeScenes, setSL: v => SL = v, getSL: () => SL, checklistCount, genreCounts, pickCarriedGenre, cleanGemErr, parsePretakeReply, threadAfterBreakdownReset, wkViewState, looksLikeUnsplitScenes, parseSceneBreaks, parseCoachQuestions, buildCoachAnswerMessage, charKey, roleOptions, sideLabelFromFilename, commonNamePrefix, projectCharacters, projectGenre, projectNames, playingChars, projectDigest, pickCarriedProject, joinRowItems, cleanPageText, isSlugline, filterHeadings, sceneNumFromHeading, stripSceneNum, scriptSceneFor, extractCompassOffer, wkChat, saveChat, setWork, getScriptRoute, getWork, currentSceneLines, sceneText, logGroupKey, setScriptsCache: v => _scriptsCache = v, setCurName: v => curName = v, setWkTab: v => _wkTab = v, getScriptsCache: () => _scriptsCache, setSessionWork: v => _sessionWork = v, setSceneFilter: v => _sceneFilter = v, setLogView: v => _logView = v };
+  return { COACH_ASK_SUFFIX, COACH_ASK_SUFFIX_OLD, COACH_TAKE_NUDGE, hasScriptQuote, QUOTE_GATE_RETRY, PREP_FIELDS, ADMIN_ITEMS, prepGaps, adminGaps, prepDigest, norm, cleanChar, sceneFingerprint, findMergeCandidate, computeSavedUpdate, sceneTokens, bestFuzzySceneMatch, carryLineFlags, isOverloadMsg, isQuotaMsg, nextRetryDecision, FREE_RETRY_BACKOFF, recomputeScenes, setSL: v => SL = v, getSL: () => SL, checklistCount, genreCounts, pickCarriedGenre, cleanGemErr, parsePretakeReply, threadAfterBreakdownReset, wkViewState, looksLikeUnsplitScenes, parseSceneBreaks, parseCoachQuestions, buildCoachAnswerMessage, charKey, roleOptions, sideLabelFromFilename, commonNamePrefix, projectCharacters, projectGenre, projectNames, playingChars, projectDigest, pickCarriedProject, joinRowItems, cleanPageText, isSlugline, filterHeadings, sceneNumFromHeading, stripSceneNum, scriptSceneFor, extractCompassOffer, wkChat, saveChat, setWork, getScriptRoute, getWork, currentSceneLines, groupBlocks, blockText, sceneText, logGroupKey, setScriptsCache: v => _scriptsCache = v, setCurName: v => curName = v, setWkTab: v => _wkTab = v, getScriptsCache: () => _scriptsCache, setSessionWork: v => _sessionWork = v, setSceneFilter: v => _sceneFilter = v, setLogView: v => _logView = v, hashStr, priceFor, costOfCall, usageCost, fmtUsd, ocrEstimateCents, workAfterSceneWorkReset, costAdd, MODEL_PROFILE_DEFAULT, cheapFlagForProfile };
 `)();
-const { COACH_ASK_SUFFIX, COACH_ASK_SUFFIX_OLD, COACH_TAKE_NUDGE, cleanChar, sceneFingerprint, findMergeCandidate, computeSavedUpdate, sceneTokens, bestFuzzySceneMatch, carryLineFlags, isOverloadMsg, isQuotaMsg, nextRetryDecision, FREE_RETRY_BACKOFF, setSL, getSL, recomputeScenes, checklistCount, genreCounts, pickCarriedGenre, cleanGemErr, parsePretakeReply, threadAfterBreakdownReset, wkViewState, looksLikeUnsplitScenes, parseSceneBreaks, parseCoachQuestions, buildCoachAnswerMessage, charKey, roleOptions, sideLabelFromFilename, commonNamePrefix, projectCharacters, projectGenre, projectNames, playingChars, projectDigest, pickCarriedProject, joinRowItems, cleanPageText, isSlugline, filterHeadings, sceneNumFromHeading, stripSceneNum, scriptSceneFor, extractCompassOffer, wkChat, saveChat, setWork, getScriptRoute, getWork, currentSceneLines, sceneText, logGroupKey, setScriptsCache, setCurName, setWkTab, getScriptsCache, setSessionWork, setSceneFilter, setLogView } = scope;
+const { COACH_ASK_SUFFIX, COACH_ASK_SUFFIX_OLD, COACH_TAKE_NUDGE, hasScriptQuote, QUOTE_GATE_RETRY, PREP_FIELDS, ADMIN_ITEMS, prepGaps, adminGaps, prepDigest, cleanChar, sceneFingerprint, findMergeCandidate, computeSavedUpdate, sceneTokens, bestFuzzySceneMatch, carryLineFlags, isOverloadMsg, isQuotaMsg, nextRetryDecision, FREE_RETRY_BACKOFF, setSL, getSL, recomputeScenes, checklistCount, genreCounts, pickCarriedGenre, cleanGemErr, parsePretakeReply, threadAfterBreakdownReset, wkViewState, looksLikeUnsplitScenes, parseSceneBreaks, parseCoachQuestions, buildCoachAnswerMessage, charKey, roleOptions, sideLabelFromFilename, commonNamePrefix, projectCharacters, projectGenre, projectNames, playingChars, projectDigest, pickCarriedProject, joinRowItems, cleanPageText, isSlugline, filterHeadings, sceneNumFromHeading, stripSceneNum, scriptSceneFor, extractCompassOffer, wkChat, saveChat, setWork, getScriptRoute, getWork, currentSceneLines, groupBlocks, blockText, sceneText, logGroupKey, setScriptsCache, setCurName, setWkTab, getScriptsCache, setSessionWork, setSceneFilter, setLogView, hashStr, priceFor, costOfCall, usageCost, fmtUsd, ocrEstimateCents, workAfterSceneWorkReset, costAdd, MODEL_PROFILE_DEFAULT, cheapFlagForProfile } = scope;
 
 let pass = 0, fail = 0;
 function t(desc, actual, expected) {
@@ -670,18 +696,80 @@ t('saveChat (breakdown): writes the thread it was given under the scene key',
 // changes behavior with no error. Pin the decisions we made. ---
 t('COACH_PROMPT: states the core rule — ask, don\'t answer', COACH_PROMPT.includes('YOUR JOB IS TO ASK, NOT TO ANSWER'), true);
 t('COACH_PROMPT: only answers when she explicitly says she\'s stumped', /UNLESS she explicitly asks/.test(COACH_PROMPT), true);
-t('COACH_PROMPT: after she answers, it gives its own take on each answer (ask first, then a second opinion)',
-  /give her YOUR TAKE on that answer/.test(COACH_PROMPT) && /BEFORE she has answered it/.test(COACH_PROMPT) && /for each question she answered/.test(COACH_PROMPT), true);
+t('COACH_PROMPT: after she answers, it gives its own take on what she said (ask first, then a second opinion)',
+  /give her YOUR TAKE on that answer/.test(COACH_PROMPT) && /BEFORE she has answered it/.test(COACH_PROMPT) && /YOUR TAKE \(agree, push back, or add\)/.test(COACH_PROMPT), true);
 t('COACH_PROMPT: skipped questions are left alone, not answered for her',
   /Questions she skipped: leave them, don't nag, and don't answer them for her/.test(COACH_PROMPT), true);
 t('COACH_ASK_SUFFIX: scoped to the first round — asks first, then promises its take after she answers (not a bare "don\'t answer")',
   /questions first/.test(COACH_ASK_SUFFIX) && /give me your take on my answers/.test(COACH_ASK_SUFFIX), true);
 t('COACH_ASK_SUFFIX_OLD: the old wording is what existing chats carry, so it must differ from the new suffix',
   COACH_ASK_SUFFIX_OLD !== COACH_ASK_SUFFIX && COACH_ASK_SUFFIX_OLD.includes("don't answer them for me."), true);
-t('COACH_TAKE_NUDGE: tells the coach to give its take on the answers she gave and not touch the ones she skipped',
-  /give me your take on each answer I gave/.test(COACH_TAKE_NUDGE) && /Don't answer the questions I skipped/.test(COACH_TAKE_NUDGE), true);
+t('COACH_TAKE_NUDGE: tells the coach to give its take on the answers that matter and not touch the ones she skipped',
+  /give me your take in plain prose/.test(COACH_TAKE_NUDGE) && /Don't answer the questions I skipped/.test(COACH_TAKE_NUDGE), true);
 t('COACH_PROMPT: questions 1-9 are all present', [1, 2, 3, 4, 5, 6, 7, 8, 9].every(n => new RegExp(`^${n}\\. [A-Z]`, 'm').test(COACH_PROMPT)), true);
-t('COACH_PROMPT: question 10 (takes) stays dropped', /^10\./m.test(COACH_PROMPT) || /TAKES/.test(COACH_PROMPT), false);
+
+// --- comedy model: gated questions 10/11, and prose (not a form) afterwards ---
+t('COACH_PROMPT: comedy questions 10 and 11 exist and are numbered like the rest',
+  [10, 11].every(n => new RegExp(`^${n}\\. [A-Z]`, 'm').test(COACH_PROMPT)), true);
+t('COACH_PROMPT: the comedy block is GATED on comic material, and silent otherwise',
+  /WHOSE JOKE IS THIS — ONLY if the material is comic/.test(COACH_PROMPT) && /skip this question entirely — don't ask it and don't mention it/.test(COACH_PROMPT), true);
+t('COACH_PROMPT: it asks whose joke it is and what her function is in it (foil / straight person)',
+  /whose it is/.test(COACH_PROMPT) && /the foil, the comedically straight person/.test(COACH_PROMPT), true);
+t('COACH_PROMPT: it separates a laugh that comes from belief from one that comes from audience awareness',
+  /her belief in what she's doing, or her awareness of the audience/.test(COACH_PROMPT), true);
+t('COACH_PROMPT: the archetype question bans contempt and is skippable when there is no type',
+  /THE NON-DEROGATORY VERSION/.test(COACH_PROMPT) && /invites contempt or gets the audience laughing AT her/.test(COACH_PROMPT) && /Skip it when the character isn't an archetype/.test(COACH_PROMPT), true);
+t('COACH_PROMPT: after she answers it goes conversational — no numbered recap, no replayed format',
+  /this is a conversation now, not a form/.test(COACH_PROMPT) && /no numbered recap, no headers/.test(COACH_PROMPT) && /never replay the same format you used to ask/.test(COACH_PROMPT), true);
+t('COACH_PROMPT: the numbered format only comes back if she asks for the questions again',
+  /Only return to the numbered format if she explicitly asks/.test(COACH_PROMPT), true);
+t('CRAFT_PROMPT: comedy rule — the joke belongs to the scene, contempt kills it, commitment not volume',
+  /the joke belongs to the scene, not to the actor/.test(CRAFT_PROMPT) && /contempt kills the joke/.test(CRAFT_PROMPT) && /Comic size is commitment, not volume/.test(CRAFT_PROMPT), true);
+
+// --- the three reads Doug gave on Crazy Rich Asians that our own analysis did
+// not reach: what makes a tape entertaining, the image before the first line,
+// what the beat COSTS her, and who is owed deference. Pinned so a later prompt
+// edit can't quietly drop them.
+t('CRAFT_PROMPT: opens with a third north-star line — what makes this tape worth watching',
+  /THEN NAME WHAT'S WATCHABLE/.test(CRAFT_PROMPT) && /Feeling is not entertainment/.test(CRAFT_PROMPT) && /A tape gets watched before it gets listened to/.test(CRAFT_PROMPT), true);
+t('CRAFT_PROMPT: the structure lens names a RANK pair, not just the value pair',
+  /name the RANK pair separately/.test(CRAFT_PROMPT) && /who is owed deference when the scene opens/.test(CRAFT_PROMPT) && /Want and rank are different engines/.test(CRAFT_PROMPT), true);
+t('CRAFT_PROMPT: homework carries THE ENTRANCE — the image before she speaks, and what it has to say',
+  /- THE ENTRANCE: what the audience sees before she speaks/.test(CRAFT_PROMPT) && /what would look cheap standing next to it/.test(CRAFT_PROMPT), true);
+t('CRAFT_PROMPT: every beat names what it COSTS her, and a free beat is called out as nothing',
+  /Cost: \[what this costs her to do/.test(CRAFT_PROMPT) && /a beat that costs HER nothing is a beat about nothing/.test(CRAFT_PROMPT), true);
+t('COACH_PROMPT: Q2 separates what the audience FEELS from what makes her worth watching',
+  /what makes her worth watching — feeling is not entertainment/.test(COACH_PROMPT), true);
+t('COACH_PROMPT: Q5 asks the rank question alongside what she is doing to the partner',
+  /And the RANK, which is a different question/.test(COACH_PROMPT) && /one who is asking/.test(COACH_PROMPT), true);
+
+t('CRAFT_PROMPT: a beat whose price is the same whoever is opposite her is called out as a fake partner',
+  /if the price would be the same no matter who was standing in front of her, the partner is decoration/.test(CRAFT_PROMPT), true);
+t('CRAFT_PROMPT: watchability must come from what she DOES, not from playing to the camera',
+  /It comes from what she DOES, never from what she SHOWS/.test(CRAFT_PROMPT) && /that is a mug, not a watch/.test(CRAFT_PROMPT), true);
+
+// The answer boxes (and each box's "I'm stumped") are built by parsing the
+// coach's numbered questions, so 10 and 11 have to survive that parser or the
+// comedy questions arrive with nowhere to answer them.
+const COMEDY_REPLY = [
+  '9. SINGLE-CAMERA PROBLEMS — none here, skip.',
+  '10. WHOSE JOKE IS THIS — the joke is on the bouncer; you are the foil.',
+  '   a) She is the straight person inside an absurd world.',
+  '11. THE NON-DEROGATORY VERSION — the version nine actors play is the sneering socialite.',
+].join('\n');
+t('parseCoachQuestions: picks up comedy question 10 with its name',
+  parseCoachQuestions(COMEDY_REPLY).find(q => q.n === 10)?.name, 'WHOSE JOKE IS THIS');
+t('parseCoachQuestions: picks up comedy question 11 (hyphenated name intact)',
+  parseCoachQuestions(COMEDY_REPLY).find(q => q.n === 11)?.name, 'THE NON-DEROGATORY VERSION');
+t('parseCoachQuestions: sub-parts under a question are folded into that question, not lost',
+  /straight person inside an absurd world/.test(parseCoachQuestions(COMEDY_REPLY).find(q => q.n === 10).text), true);
+
+// A numbered "TAKES" question ("which take should I send?") was deliberately
+// dropped — that decision is hers alone (Doug's protocol: pick one, send it,
+// flip a coin). Pinned as intent now that 10 is the comedy question instead of
+// as a number, so adding a question later can't smuggle takes-selection back in.
+t('COACH_PROMPT: no "which take" question — that decision stays hers, not the coach\'s',
+  /which take/i.test(COACH_PROMPT) || /^10\.\s*TAKES/m.test(COACH_PROMPT), false);
 t('COACH_PROMPT: bait-and-switch is conditional — only asked when the scene has a flip',
   /BAIT-AND-SWITCH — ONLY if the scene actually has a flip/.test(COACH_PROMPT), true);
 t('COACH_PROMPT: questions must be grounded in actual lines, not generic', /point at actual lines/.test(COACH_PROMPT), true);
@@ -944,11 +1032,207 @@ t('STORY_PROMPT: the value-charge map is labelled by script scene number, so it 
   /script scene number from the packet scene index/.test(STORY_PROMPT) && /"script scene 9 — /.test(STORY_PROMPT), true);
 t('STORY_PROMPT: stays at story altitude — per-beat work belongs to the scene tool',
   /Stay at story altitude/.test(STORY_PROMPT), true);
+// --- STORY_PROMPT follow-ups: this is where the whole-packet thread used to go
+// soft. It ran the section format on every turn and ratified reads the sides
+// never contained; nothing in the prompt obliged it to disagree.
+t('STORY_PROMPT: checks her read against the sides instead of ratifying it',
+  /HER READ IS THE THING YOU TEST/.test(STORY_PROMPT) && /not in these sides/i.test(STORY_PROMPT), true);
+t('STORY_PROMPT: names a contradiction between two of her own messages',
+  /SHE CONTRADICTS HERSELF/.test(STORY_PROMPT) && /Dropping a claim is not the same as withdrawing it/.test(STORY_PROMPT), true);
+t('STORY_PROMPT: "is anything wrong" must be answered with the weakest link, never with agreement',
+  /WHEN SHE ASKS ANY VERSION OF "IS ANYTHING WRONG"/.test(STORY_PROMPT) && /is not an answer/.test(STORY_PROMPT), true);
+t('STORY_PROMPT: follow-ups are prose, not a rerun of the six sections',
+  /AFTER THE FIRST REPLY IT IS A CONVERSATION/.test(STORY_PROMPT) && /no re-running the six sections/.test(STORY_PROMPT), true);
+t('STORY_PROMPT: bans the sycophancy phrases the coach actually produced',
+  /I appreciate your feedback/.test(STORY_PROMPT) && /you're on the right track/.test(STORY_PROMPT), true);
+
+// --- COACH_PACK: the app's grounds to disagree. Lose these and it goes back to
+// agreeing with everything, which is what the HATCH thread exposed.
+t('COACH_PACK: carries the three recurring misses (other person not real, hedging, losing the fun)',
+  /Rachel is a complete non-entity/.test(COACH_PACK) && /HEDGING, WHICH READS ON CAMERA/.test(COACH_PACK) && /LOSING THE FUN/.test(COACH_PACK), true);
+t('COACH_PACK: forbids hyper-fixating on the weaknesses it names',
+  /hyper-fixate/.test(COACH_PACK) && /never more than one per reply/.test(COACH_PACK), true);
+t('COACH_PACK: keeps the decision with her, not the model',
+  /SHE CHOOSES, NOT YOU/.test(COACH_PACK) && /blending in with this take/.test(COACH_PACK), true);
+t('COACH_PACK: carries the register ceiling and the close-up size rule',
+  /YOU CAN ACT TOO GOOD FOR IT/.test(COACH_PACK) && /PLAY FOR THE CLOSE-UP/.test(COACH_PACK), true);
+t('COACH_PACK: rides in front of every script-work prompt via withPack',
+  /withPack\(coach \? COACH_PROMPT/.test(src) && /withPack\(CRAFT_PROMPT\)/.test(src) && /withPack\(GUTCHECK_PROMPT\)/.test(src), true);
+
+// --- hasScriptQuote(): the quote gate. A read that cites no lines must not pass.
+const HATCH="ZOE You know what's funny? You kept telling me you were applying for all these random jobs. And now suddenly you're going for the postdoc.";
+t('hasScriptQuote: a 3+ word quote from the sides counts',
+  hasScriptQuote('You "kept telling me you were applying" to everyone.', HATCH), true);
+t('hasScriptQuote: a quoted line that is not in the sides does not count',
+  hasScriptQuote('She says "I never wanted this job at all".', HATCH), false);
+t('hasScriptQuote: no quotes at all fails',
+  hasScriptQuote('The scene is about ambition and betrayal.', HATCH), false);
+t('hasScriptQuote: a two-word quote is not evidence',
+  hasScriptQuote('She says "random jobs" and leaves.', HATCH), false);
+t('hasScriptQuote: curly quotes and curly apostrophes still count',
+  hasScriptQuote('“now suddenly you’re going for” — that is the accusation.', HATCH), true);
+t('hasScriptQuote: an empty script has nothing to check, so it passes',
+  hasScriptQuote('anything', ''), true);
+t('hasScriptQuote: a line lifted without quote marks still counts (no false gate retry)',
+  hasScriptQuote('She cornered her: you kept telling me you were applying for all these random jobs.', HATCH), true);
+t('QUOTE_GATE_RETRY: demands cited lines, not a rewrite of the judgement',
+  /citing at least two of her actual lines/.test(QUOTE_GATE_RETRY), true);
+
+// --- PRE-TAKE GATE: the nine cards Doug checks before a tape. The gate is only
+// honest if the SAME list drives the fields, the model's answer block, and the
+// blank check — so every assertion below is really about that one source.
+t('PREP_FIELDS: nine cards, no duplicates', [PREP_FIELDS.length, new Set(PREP_FIELDS.map(f=>f.k)).size], [9, 9]);
+t('PREP_FIELDS: every card has a key, a question and a hint', PREP_FIELDS.filter(f=>f.k&&f.q&&f.h).length, 9);
+t('PREP_FIELDS: carries the three that Doug repeats (want, opinion, what is different today)',
+  PREP_FIELDS.filter(f=>['want','opinion','different'].includes(f.k)).length, 3);
+t('PREP_FIELDS: the want is pointed at the partner, not at the actor',
+  /pointed at the partner/.test(PREP_FIELDS.find(f=>f.k==='want').h), true);
+t('prepGaps: an empty checklist leaves all nine blank', prepGaps({}).length, 9);
+t('prepGaps: whitespace is not an answer', prepGaps({verb:'   ',want:'\n'}).length, 9);
+t('prepGaps: answered cards drop out, and it names the ones left',
+  prepGaps({verb:'to corner her'}).length, 8);
+t('prepGaps: a fully answered card set has no gaps',
+  prepGaps(Object.fromEntries(PREP_FIELDS.map(f=>[f.k,'x']))).length, 0);
+t('adminGaps: all four logistics items start unticked', adminGaps({}).length, 4);
+t('adminGaps: ticked items drop out', adminGaps({admin:{slate:true,file:true}}).length, 2);
+t('PREP_FIELDS: renders the fields, saves them, and gates on the same list',
+  src.split('PREP_FIELDS.forEach').length-1>=3 && /prepGaps\(cl\)/.test(src), true);
+t('GUTCHECK_PROMPT: is a gate now, not a three-question gut check',
+  /last gate before an actor tapes/.test(GUTCHECK_PROMPT) && /THE NINE CARDS/.test(GUTCHECK_PROMPT), true);
+t('GUTCHECK_PROMPT: refuses to invent a blank answer',
+  /do not invent her answer/.test(GUTCHECK_PROMPT), true);
+t('GUTCHECK_PROMPT: ends in a machine-readable verdict',
+  /READY: yes or no/.test(GUTCHECK_PROMPT) && /FIX FIRST:/.test(GUTCHECK_PROMPT), true);
+
+// --- prepDigest(): the handoff to her coach. Her words, joined into sentences — no
+// model call, because a rewrite is exactly what softens the specific phrasing out.
+const DIG={verb:'to corner her about the postdoc',want:'to make her admit she took it',
+  opinion:'a coward who hides behind her thesis',different:'this time I have it in writing',
+  position:'top of act two, needs to hook',
+  turn:'I stop being the generous one, and it costs me my cover',direction:'escalate',
+  image:'she is already halfway out the door',watchable:'someone being kind to the thing that will eat her',
+  unsure:'I cannot tell if she is hurt or has already decided to punish her'};
+t('prepDigest: keeps her phrasing verbatim, not paraphrased',
+  prepDigest(DIG,'').includes('a coward who hides behind her thesis') && prepDigest(DIG,'').includes('someone being kind to the thing that will eat her'), true);
+t('prepDigest: reads as a sentence, and a "to ..." verb does not break the grammar',
+  /^What I'm doing: corner her about the postdoc\./.test(prepDigest(DIG,'')), true);
+t('prepDigest: carries the line she is least sure of (the one that earns a correction)',
+  /The one I'm least sure of: I cannot tell if she is hurt/.test(prepDigest(DIG,'')), true);
+t('prepDigest: adds no trailing full stop twice', /thesis\./.test(prepDigest({opinion:'a coward who hides behind her thesis.'},'')), true);
+t('prepDigest: says what is still blank, so she is not sending a half-read',
+  /Still blank:/.test(prepDigest({verb:'to corner her'},'')), true);
+t('prepDigest: a full set has no blank note', /Still blank:/.test(prepDigest(DIG,'')), false);
+t('prepDigest: an empty checklist says so instead of emitting punctuation',
+  prepDigest({},''), 'Nothing answered yet.\n\n(Still blank: '+PREP_FIELDS.map(f=>f.q).join('; ')+')');
+t('prepDigest: the header goes first when given', prepDigest(DIG,'HATCH — ZOE').split('\n')[0], 'HATCH — ZOE');
 
 // --- COACH_PROMPT Q1: the register the buyer sits in. Genre/ceiling alone
 // misses it; acting too good for a broadcast network is a real failure mode.
 t('COACH_PROMPT: Q1 pins the buyer\'s register (broadcast vs cable vs streaming)',
   /REGISTER the buyer sits in/.test(COACH_PROMPT) && /too good for it/.test(COACH_PROMPT), true);
+
+// --- groupBlocks(): what counts as ONE take in rehearsal ---
+// The parser merges same-character dialogue with nothing between it, so two
+// speeches of hers are always separated by stage direction/action held in the
+// previous line's `after` or the next line's `before`. Those are context on
+// screen, never scored.
+const blk=(id,char,text,extra={})=>({id,char,text,before:'',after:'',direction:'',scene:1,sceneStart:false,isMine:false,cut:false,...extra});
+const POSY_LINES=[
+  blk(0,'BOUNCER','Name?'),
+  blk(1,'POSY',"Well, I am, so I don't.",{isMine:true}),
+  blk(2,'POSY',"I hate your hair. Are you sure you're checking the right list?",{isMine:true,before:'(looking her up and down)',direction:'to the bouncer'}),
+  blk(3,'BOUNCER','Hair?'),
+  blk(4,'POSY',"Yes. Hair.",{isMine:true}),
+];
+const posyAll=POSY_LINES.filter(l=>!l.cut), posyMine=posyAll.filter(l=>l.isMine);
+t('groupBlocks: two of her speeches with only a stage direction between them are ONE take',
+  groupBlocks(posyAll,posyMine,true).map(b=>b.map(l=>l.id)), [[1,2],[4]]);
+t('groupBlocks: a partner\'s line between two of hers breaks the block',
+  groupBlocks(posyAll,posyMine,true)[1].map(l=>l.id), [4]);
+t('groupBlocks: blocks off gives one take per line, exactly the old behaviour',
+  groupBlocks(posyAll,posyMine,false).map(b=>b.map(l=>l.id)), [[1],[2],[4]]);
+
+const SPLICED=[blk(0,'POSY','A.',{isMine:true}),blk(1,'BOUNCER','B.',{cut:true}),blk(2,'POSY','C.',{isMine:true})];
+const splicedAll=SPLICED.filter(l=>!l.cut);
+t('groupBlocks: a CUT partner line between hers does not break the block — it is not in the run',
+  groupBlocks(splicedAll,splicedAll.filter(l=>l.isMine),true).map(b=>b.map(l=>l.id)), [[0,2]]);
+
+const NEW_SCENE=[blk(0,'POSY','A.',{isMine:true}),blk(1,'POSY','B.',{isMine:true,sceneStart:true})];
+t('groupBlocks: a scene start between her lines breaks the block',
+  groupBlocks(NEW_SCENE,NEW_SCENE,true).map(b=>b.map(l=>l.id)), [[0],[1]]);
+
+const OTHER_SCENE=[blk(0,'POSY','A.',{isMine:true,scene:1}),blk(1,'POSY','B.',{isMine:true,scene:2,sceneStart:true})];
+t('groupBlocks: lines in different scenes never merge',
+  groupBlocks(OTHER_SCENE,OTHER_SCENE,true).map(b=>b.map(l=>l.id)), [[0],[1]]);
+
+t('blockText: joins only her spoken words — the parenthetical between them is not in the take',
+  blockText([POSY_LINES[1],POSY_LINES[2]]),
+  "Well, I am, so I don't. I hate your hair. Are you sure you're checking the right list?");
+t('blockText: a single-line block is just that line', blockText([POSY_LINES[4]]), 'Yes. Hair.');
+t('blockText: an empty block is empty, not undefined', blockText([]), '');
+
+// ===== COST METER + PARSE CACHE (Tier 1) =====
+// Every number below is what the app charges against her key, so these pin the
+// arithmetic to the providers' published rates rather than to a guess.
+const usd6 = n => (+n.toFixed(6)).toString();
+t('hashStr: same text hashes the same', hashStr('INT. LAB - DAY'), hashStr('INT. LAB - DAY'));
+t('hashStr: one changed character changes the key', hashStr('INT. LAB - DAY') === hashStr('INT. LAB - NIGHT'), false);
+t('hashStr: empty text still keys', hashStr(''), hashStr(''));
+t('hashStr: a blank page and a whitespace page are different keys', hashStr(' ') === hashStr(''), false);
+
+t('costOfCall: gpt-4o 1k in / 500 out = $0.0075', usd6(costOfCall('gpt-4o',1000,500,0)), '0.0075');
+t('costOfCall: cached input bills at the cache-read rate, not full', usd6(costOfCall('gpt-4o',1000,0,1000)), '0.00125');
+t('costOfCall: cached tokens are a subset of input, never an addition', usd6(costOfCall('gpt-4o',2000,0,1000)), '0.00375');
+t('costOfCall: cached > prompt is clamped, not negative input', usd6(costOfCall('gpt-4o',1000,0,5000)), '0.00125');
+t('costOfCall: gpt-4o-mini 1k in / 500 out = $0.00045', usd6(costOfCall('gpt-4o-mini',1000,500,0)), '0.00045');
+t('costOfCall: an unpriced model costs 0 instead of NaN', costOfCall('some-future-model',1000,500,0), 0);
+t('costOfCall: junk token counts are treated as 0, not NaN', costOfCall('gpt-4o',undefined,null,'x'), 0);
+
+t('usageCost: OpenAI envelope (with cached detail)',
+  usd6(usageCost('gpt-4o',{prompt_tokens:1000,completion_tokens:500,prompt_tokens_details:{cached_tokens:400}}).usd),
+  '0.007');
+t('usageCost: Gemini envelope',
+  usd6(usageCost('gemini-3.6-flash',{promptTokenCount:1000,candidatesTokenCount:200}).usd),
+  '0.003');
+t('usageCost: empty envelope is free, not NaN',
+  usd6(usageCost('gpt-4o',{}).usd), '0');
+
+t('fmtUsd: zero', fmtUsd(0), '$0.00');
+t('fmtUsd: sub-penny shows as cents so it is not read as free', fmtUsd(0.0042), '0.42¢');
+t('fmtUsd: pennies', fmtUsd(0.009), '0.90¢');
+t('fmtUsd: dollars keep 3dp under $1', fmtUsd(0.1573), '$0.157');
+t('fmtUsd: over a dollar rounds to cents', fmtUsd(1.5), '$1.50');
+t('fmtUsd: junk is $0.00', fmtUsd(null), '$0.00');
+
+t('ocrEstimateCents: an 8-page scan is under half a cent, not 8¢', ocrEstimateCents(8), 0.44);
+t('ocrEstimateCents: one page never reads as 0.05¢', ocrEstimateCents(1), 0.1);
+t('ocrEstimateCents: nothing to OCR = 0', ocrEstimateCents(0), 0);
+
+const foldTarget={calls:2,inTok:11000,outTok:900,cachedTok:2000,usd:0.0305};
+t('costAdd: folding a running total into a script total keeps the token counts',
+  (costAdd(foldTarget,{calls:1,inTok:6200,outTok:180,cachedTok:0,usd:0.001038})).inTok, 17200);
+t('costAdd: folding a single call into a total uses the same fields',
+  (costAdd({calls:1,inTok:0,outTok:0,cachedTok:0,usd:0},{prompt:1000,out:500,cached:0,usd:0.0075})).outTok, 500);
+t('costAdd: a folded total never writes null or NaN',
+  JSON.stringify(Object.values(costAdd({}, {calls:1,inTok:6200,outTok:180,cachedTok:0,usd:0.001})).map(v=>Number.isFinite(v))),
+  '[true,true,true,true,true]');
+
+t('workAfterSceneWorkReset: her typing survives, the model output does not',
+  workAfterSceneWorkReset({messages:[{role:'user',content:'x'}],coach:{messages:[]},_revised:true,
+    checklist:{verb:'corner her'},pretake:{who:'Zoe'},draft:{brk:'b',inst:'i'}}),
+  {pretake:{who:'Zoe'},checklist:{verb:'corner her'},draft:{brk:'b',inst:'i'}});
+t('workAfterSceneWorkReset: a thread that is pure model output is dropped entirely',
+  workAfterSceneWorkReset({messages:[{role:'user',content:'x'}],coach:{messages:[]},_revised:true}), null);
+t('workAfterSceneWorkReset: no entry, no kept entry', workAfterSceneWorkReset(null), null);
+t('workAfterSceneWorkReset: false-y fields are not invented into the kept entry',
+  workAfterSceneWorkReset({messages:[],checklist:{},pretake:null,draft:''}), null);
+
+t('model profile: the shipped dial is smart (full model on reads she acts on)',
+  MODEL_PROFILE_DEFAULT, 'smart');
+t('cheapFlagForProfile: cheap writes the mini flag', cheapFlagForProfile('cheap'), '1');
+t('cheapFlagForProfile: smart clears it', cheapFlagForProfile('smart'), '0');
+t('cheapFlagForProfile: an unknown profile is smart, never silently cheap',
+  cheapFlagForProfile('chape'), '0');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
