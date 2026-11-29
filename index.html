@@ -110,7 +110,7 @@
   .mp{background:transparent;border:1px solid var(--border);border-radius:16px;color:var(--muted);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:4px 12px;cursor:pointer;transition:all .2s;}
   .mp.on{background:var(--accent);border-color:var(--accent);color:#000;font-weight:600;}
 
-  #cmp{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);width:calc(100% - 32px);max-width:780px;background:#161616;border:1px solid var(--border);border-radius:12px;padding:20px 24px;z-index:200;display:none;box-shadow:0 20px 60px rgba(0,0,0,.7);}
+  #cmp{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);width:calc(100% - 32px);max-width:780px;background:#161616;border:1px solid var(--border);border-radius:12px;padding:20px 24px;z-index:200;display:none;box-shadow:0 20px 60px rgba(0,0,0,.7);max-height:calc(100dvh - 150px);overflow:auto;overscroll-behavior:contain;}
   #cmp.show{display:block;}
   .cmp-x{position:absolute;top:8px;right:10px;background:none;border:none;color:var(--muted);font-size:16px;line-height:1;padding:6px;cursor:pointer;border-radius:6px;}
   .cmp-x:hover{color:var(--text);background:var(--s2);}
@@ -4685,7 +4685,7 @@ function toggleBlocks(){
   cleared=new Array(BLOCKS.length).fill(false);
   nCleared=0;passed=false;
   cur=here?Math.max(0,BLOCKS.findIndex(b=>b.some(l=>l.id===here.id))):0;
-  document.getElementById('cmp').classList.remove('show');
+  hideCmp();
   buildReh();updProg();updateBlockBtn();scrollCur();updNavBtns();renderPretake();
 }
 function updateBlockBtn(){
@@ -4769,7 +4769,7 @@ async function startRec(e){
   if(transcribing){setSt('⏳ Still transcribing — one sec');return;}
   if(passed){setSt('✓ This take is cleared — hit Next, or tap "Try again" to redo it');return;}
   if(recording)return;
-  document.getElementById('cmp').classList.remove('show');
+  hideCmp();
   passed=false;
   try{str=await getMic();}
   catch(err){setSt('⚠ Mic blocked — allow microphone access');return;}
@@ -4832,6 +4832,33 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>{if(_typing(e))return;if(e.code==='Space'){e.preventDefault();spaceDown=false;stopRec();}});
 
 let lastSpoken='';
+// #cmp is a FIXED overlay: it covers the bottom of the script with nothing
+// reserving space for it, so the last lines of a scene could not be scrolled
+// out from behind it (measured at 1400x900: a 301px panel over 100px of
+// reserved room left 218px of text unreachable — the poisoning direction and
+// two lines, exactly where the read matters). Keep the script's bottom margin
+// at dock + panel + gap while the verdict is up, dock-only when it closes.
+const CMP_RESERVE_MIN=100; // matches #rlines margin-bottom in the stylesheet
+function syncCmpSpace(){
+  const cmp=document.getElementById('cmp'),rl=document.getElementById('rlines');
+  if(!cmp||!rl)return;
+  const dock=document.querySelector('.dock');
+  // The dock grows on narrow screens (#dst wraps), so the panel can't sit at a
+  // hard-coded bottom:82px — it would overlap the Tap-to-Speak bar. Park it
+  // just above whatever the dock actually measures, and reserve that much room.
+  const dockH=dock?dock.offsetHeight:82;
+  const on=cmp.classList.contains('show')&&cmp.offsetHeight>0;
+  cmp.style.bottom=(dockH+10)+'px';
+  rl.style.marginBottom=Math.max(CMP_RESERVE_MIN,dockH+10+(on?cmp.offsetHeight+16:0))+'px';
+}
+// Every place that dismisses the verdict goes through here, so the reserve
+// can't be left inflated. evalLine() syncs after it shows the panel.
+function hideCmp(){const c=document.getElementById('cmp');if(c)c.classList.remove('show');syncCmpSpace();}
+if(window.ResizeObserver){
+  const _cmpRO=new ResizeObserver(()=>syncCmpSpace());
+  ['cmp','dock'].forEach(id=>{const el=document.getElementById(id)||document.querySelector('.'+id);if(el)_cmpRO.observe(el);});
+  window.addEventListener('resize',syncCmpSpace);
+}
 function evalLine(spoken,targetIdx,targetBlock){
   lastSpoken=spoken;
   // Grade the block that was recorded, not whatever is on screen now — even
@@ -4854,6 +4881,7 @@ function evalLine(spoken,targetIdx,targetBlock){
   document.getElementById('cyou').innerHTML=dYou(spoken,correct);
   document.getElementById('cscr').innerHTML=dScr(spoken,correct);
   document.getElementById('cmp').classList.add('show');
+  syncCmpSpace();
   if(ok){
     if(!cleared[idx]){cleared[idx]=true;nCleared++;}
     if(idx===cur)passed=true; // only the block on screen can hand over to Next
@@ -4997,7 +5025,7 @@ async function readLine(){
 }
 
 function tryAgain(){
-  document.getElementById('cmp').classList.remove('show');
+  hideCmp();
   (BLOCKS[cur]||[]).forEach(l=>{
     const el=document.getElementById('rl-'+l.id);
     if(el){el.classList.remove('peeking','blacked');el.classList.add('blacked');}
@@ -5007,7 +5035,7 @@ function tryAgain(){
 
 function moveTo(idx){
   if(transcribing){setSt('⏳ Transcribing — one sec');return;}
-  document.getElementById('cmp').classList.remove('show');
+  hideCmp();
   stopAudio();
   (BLOCKS[cur]||[]).forEach(l=>{
     const old=document.getElementById('rl-'+l.id);
@@ -5241,8 +5269,8 @@ function updProg(){
 }
 function setMode(m,el){mode=m;document.querySelectorAll('.mp').forEach(b=>b.classList.remove('on'));el.classList.add('on');if(lastSpoken&&document.getElementById('cmp').classList.contains('show'))evalLine(lastSpoken);}
 function setSt(msg){document.getElementById('dst').textContent=msg;}
-function closeCmp(){document.getElementById('cmp').classList.remove('show');stopAudio();}
-function goEdit(){document.getElementById('cmp').classList.remove('show');stopAudio();releaseMic();show('script-screen');}
+function closeCmp(){hideCmp();stopAudio();}
+function goEdit(){hideCmp();stopAudio();releaseMic();show('script-screen');}
 // Back to the upload/saved-scripts screen without losing the saved script itself —
 // SL/curName stay as-is in memory, so re-loading the same script from the list
 // picks up right where you left off (isMine marks, scene splits, all preserved).

@@ -1080,6 +1080,18 @@ t('COACH_PACK: every genre point ends with a comparable to study',
 t('COACH_PACK: rides in front of every script-work prompt via withPack',
   /withPack\(coach \? COACH_PROMPT/.test(src) && /withPack\(CRAFT_PROMPT\)/.test(src) && /withPack\(GUTCHECK_PROMPT\)/.test(src), true);
 
+// --- Rehearsal scroll vs the verdict panel (2026-11-29). #cmp is position:fixed,
+// so with only #rlines' 100px dock margin reserved, the last lines of a scene sat
+// unreachable behind it (measured: 218px of text under a 301px panel). The panel
+// must reserve its own height and park above the real dock height.
+t('rehearsal: the verdict panel reserves scroll space instead of covering the last lines',
+  /function syncCmpSpace\(/.test(src) && /rl\.style\.marginBottom=Math\.max/.test(src) && /cmp\.style\.bottom=\(dockH\+10\)/.test(src), true);
+t('rehearsal: the panel is capped to the viewport so its buttons can always be reached',
+  /#cmp\{[^}]*max-height:calc\(100dvh - 150px\)[^}]*overflow:auto/.test(src), true);
+t('rehearsal: every dismissal of the verdict goes through hideCmp, never a bare class removal',
+  (src.match(/document\.getElementById\('cmp'\)\.classList\.remove\('show'\)/g) || []).length === 0
+  && (src.match(/hideCmp\(\)/g) || []).length >= 6, true);
+
 // --- hasScriptQuote(): the quote gate. A read that cites no lines must not pass.
 const HATCH="ZOE You know what's funny? You kept telling me you were applying for all these random jobs. And now suddenly you're going for the postdoc.";
 t('hasScriptQuote: a 3+ word quote from the sides counts',
