@@ -748,6 +748,21 @@ t('CRAFT_PROMPT: a beat whose price is the same whoever is opposite her is calle
 t('CRAFT_PROMPT: watchability must come from what she DOES, not from playing to the camera',
   /It comes from what she DOES, never from what she SHOWS/.test(CRAFT_PROMPT) && /that is a mug, not a watch/.test(CRAFT_PROMPT), true);
 
+// --- The genre contract (2026-11-29, from Doug's ZOE/body-horror note). The
+// breakdown was character-true and genre-silent: genre lived in ONE bullet of
+// WHAT'S LOCKED, so it came back as setting. These pins keep it a rule that
+// applies to every scene, and keep the named genre from being softened.
+t('CRAFT_PROMPT: fourth opener is the GENRE CONTRACT and it covers every scene, not the genre-y ones',
+  /THEN NAME THE GENRE CONTRACT/.test(CRAFT_PROMPT) && /every scene has to \[/.test(CRAFT_PROMPT) && /including the scenes where nothing genre-specific happens/.test(CRAFT_PROMPT), true);
+t('CRAFT_PROMPT: the named genre is never softened into a neighbouring one',
+  /"psychological" is not "body horror"/.test(CRAFT_PROMPT) && /"thriller" is not "body horror"/.test(CRAFT_PROMPT), true);
+t('CRAFT_PROMPT: the genre transgression is welcomed, not endured',
+  /she WELCOMES the intimacy that is one notch wrong/.test(CRAFT_PROMPT) && /aversion at the first prickle deletes the genre/.test(CRAFT_PROMPT), true);
+t('CRAFT_PROMPT: the fourth nine-actor check is the genre-blind read',
+  /THE GENRE-BLIND READ/.test(CRAFT_PROMPT) && /the genre exists to punish it/.test(CRAFT_PROMPT), true);
+t('CRAFT_PROMPT: framing/proximity is a production swing, not just a lens choice',
+  /Framing \/ proximity — how close the camera sits is a genre instrument/.test(CRAFT_PROMPT), true);
+
 // The answer boxes (and each box's "I'm stumped") are built by parsing the
 // coach's numbered questions, so 10 and 11 have to survive that parser or the
 // comedy questions arrive with nowhere to answer them.
@@ -1028,6 +1043,8 @@ t('STORY_PROMPT: the controlling idea names the plot engine, not only the theme'
   /PLOT ENGINE/.test(STORY_PROMPT) && /the concrete operational problem this episode turns on/.test(STORY_PROMPT), true);
 t('STORY_PROMPT: the plot engine is flagged as the most load-bearing read on the page',
   /most load-bearing thing on this page/.test(STORY_PROMPT), true);
+t('STORY_PROMPT: given circumstances carries the genre contract and one comp, so scene work inherits it',
+  /THE GENRE CONTRACT in one sentence/.test(STORY_PROMPT) && /one comp title to study it against/.test(STORY_PROMPT), true);
 t('STORY_PROMPT: the value-charge map is labelled by script scene number, so it reads in episode order',
   /script scene number from the packet scene index/.test(STORY_PROMPT) && /"script scene 9 — /.test(STORY_PROMPT), true);
 t('STORY_PROMPT: stays at story altitude — per-beat work belongs to the scene tool',
@@ -1056,6 +1073,10 @@ t('COACH_PACK: keeps the decision with her, not the model',
   /SHE CHOOSES, NOT YOU/.test(COACH_PACK) && /blending in with this take/.test(COACH_PACK), true);
 t('COACH_PACK: carries the register ceiling and the close-up size rule',
   /YOU CAN ACT TOO GOOD FOR IT/.test(COACH_PACK) && /PLAY FOR THE CLOSE-UP/.test(COACH_PACK), true);
+t('COACH_PACK: the genre is a rule, not a setting, and the discomfort is welcomed',
+  /THE GENRE IS A RULE, NOT A SETTING/.test(COACH_PACK) && /every scene in a body horror feels deeply uncomfortable/.test(COACH_PACK) && /more welcome than in a regular movie/.test(COACH_PACK), true);
+t('COACH_PACK: every genre point ends with a comparable to study',
+  /GO WATCH THE COMPARABLES/.test(COACH_PACK) && /does my performance fit that genre/.test(COACH_PACK) && /match the aesthetic/.test(COACH_PACK), true);
 t('COACH_PACK: rides in front of every script-work prompt via withPack',
   /withPack\(coach \? COACH_PROMPT/.test(src) && /withPack\(CRAFT_PROMPT\)/.test(src) && /withPack\(GUTCHECK_PROMPT\)/.test(src), true);
 

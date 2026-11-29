@@ -43,6 +43,20 @@ only. The pieces, in case a partial revert is wanted:
 - The nine-card prep gate (`PREP_FIELDS`/`ADMIN_ITEMS`) and `prepDigest()`/"Copy my read" —
   the handoff message she sends her coach.
 
+**2026-11-29 — the GENRE CONTRACT** (prompt text only; `sw.js` offbook-v66):
+
+- `CRAFT_PROMPT` +1.4k: a fourth opener line, "THEN NAME THE GENRE CONTRACT" — every scene in the
+  genre has to [behaviour] / never [what it can't hold], plus one comp to study; covers the scenes
+  where nothing genre-specific happens; forbids softening the named genre. Also a fourth
+  "nine actors" check (THE GENRE-BLIND READ) and framing/proximity as a production swing.
+- `STORY_PROMPT` +0.25k: GIVEN CIRCUMSTANCES now carries the genre contract + one comp.
+- `COACH_PACK` +0.7k: "THE GENRE IS A RULE, NOT A SETTING" and "GO WATCH THE COMPARABLES."
+- *To undo:* delete those three additions; the pins named "genre contract" in `test-scenes.mjs`
+  fail loudly if you remove the text without removing them.
+- *Cost:* ~$0.003/call on gpt-4o at current sizes (pack ~1.05k tokens, CRAFT ~6.0k).
+- *Why:* Doug's HATCH/ZOE note (2026-11-29) — body horror makes every scene improperly intimate.
+  The breakdown was character-true and genre-silent because genre was only ever a label.
+
 **Risk of undoing:** the reads go back to the softer, unverified style she complained about
 on 2026-11-27.
 
