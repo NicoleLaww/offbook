@@ -1009,7 +1009,10 @@ function projectContextInfo(name){
   if(!me||!(me.project||'').trim())return {project:'',sides:0,chars:0};
   const members=loadSaved().filter(x=>x.project===me.project);
   const others=members.filter(x=>x.name!==name&&(x.lines||[]).some(l=>!l.cut));
-  return {project:me.project,sides:others.length,chars:projectDigest(members,name).length};
+  const digest=projectDigest(members,name);
+  // truncated: at least one side hit a cap — the label says so, because
+  // "context included" has to mean the whole side, not the first pages of it.
+  return {project:me.project,sides:others.length,chars:digest.length,truncated:digest.includes('[CUT')};
 }
 // Same job as pickCarriedGenre, for the project link: revision carryover's
 // placeholder write would otherwise drop it too.
@@ -3859,7 +3862,7 @@ function loadThread(){
     pc.style.display=v.refreshProj?'':'none';
     // The count is what will actually be sent (after the caps), not what's linked —
     // "context included" has to be checkable, not a promise.
-    if(v.refreshProj)pc.textContent='📁 Project context ('+proj.sides+(proj.sides===1?' side':' sides')+' · '+(proj.chars>=1000?(proj.chars/1000).toFixed(1)+'k':proj.chars)+' chars)';
+    if(v.refreshProj)pc.textContent='📁 Project context ('+proj.sides+(proj.sides===1?' side':' sides')+' · '+(proj.chars>=1000?(proj.chars/1000).toFixed(1)+'k':proj.chars)+' chars'+(proj.truncated?' · ⚠ cut':'')+')';
   }
   document.getElementById('wk-stumped').style.display=v.stumped?'':'none';
   document.getElementById('wk-go').textContent=v.goLabel;
