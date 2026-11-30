@@ -665,6 +665,15 @@ t('wkViewState: the Gut check tab hides the chat pane and the bottom bar, shows 
 t('wkViewState: "Generate all scenes" is offered only on a whole-script run that has an analysis AND more than one scene',
   [wkViewState('all', 'breakdown', true, 3).genAll, wkViewState('all', 'breakdown', false, 3).genAll, wkViewState('all', 'breakdown', true, 1).genAll, wkViewState(1, 'breakdown', true, 3).genAll],
   [true, false, false, false]);
+t('wkViewState: ↻ Project context is offered only on a breakdown she already has with another side linked (a fresh thread carries it in message 1 anyway)',
+  [
+    wkViewState(1, 'breakdown', true, 3, 1).refreshProj,
+    wkViewState('all', 'breakdown', true, 3, 1).refreshProj,
+    wkViewState(1, 'breakdown', true, 3, 0).refreshProj,
+    wkViewState(1, 'breakdown', false, 3, 1).refreshProj,
+    wkViewState(2, 'coach', true, 3, 1).refreshProj,
+    wkViewState(1, 'gut', true, 3, 1).refreshProj,
+  ], [true, true, false, false, false, false]);
 
 // --- wkChat()/saveChat(): the coach chat is stored BESIDE the breakdown
 // (thread.coach), so reading and writing it must never disturb the breakdown
@@ -930,6 +939,21 @@ t('projectDigest: each side is capped so a long side can\'t flood the prompt',
   projectDigest([{ name: 'X', lines: [{ char: 'A', text: 'x'.repeat(500) }] }], 'other', 50).includes('…'), true);
 t('projectDigest: no other sides (or only empty ones) is an empty string',
   [projectDigest([sideA], 'Charlotte_side_1.pdf', 100), projectDigest([{ name: 'E', lines: [] }], 'x', 100)], ['', '']);
+// HATCH/RUONAN (2026-11-30): the digest was dialogue-only and capped at 2,500
+// chars a side, so a 9-page side arrived as scenes 40-41 with the scenes the
+// context was actually for silently cut. Both are pinned now.
+t('projectDigest: action/direction rides along with the dialogue (the syringe in the coffee is context, not decoration)',
+  projectDigest([{ name: 'R', lines: [{ char: 'ZOE', before: 'Zoe turns her back.', text: 'So, the postdoc.' }] }], 'Z'),
+  '— R\nZoe turns her back.\nZOE: So, the postdoc.');
+t('projectDigest: a normal 9-page side now arrives WHOLE on the defaults (2,500 silently cut it mid-packet)',
+  (d => [d.includes('CUT'), d.length > 9000])(projectDigest([{ name: 'R', lines: [{ char: 'RUONAN', text: 'x'.repeat(9000) }] }], 'Z')), [false, true]);
+t('projectDigest: when the per-side cap does bite it says how much was dropped instead of a bare ellipsis',
+  (d => [d.includes('CUT'), d.includes('only the first 12000'), d.includes('more were dropped')])(projectDigest([{ name: 'R', lines: [{ char: 'RUONAN', text: 'x'.repeat(13000) }] }], 'Z')), [true, true, true]);
+t('projectDigest: the project-wide cap stops several long sides flooding every first message',
+  (() => {
+    const two = projectDigest([{ name: 'A', lines: [{ char: 'X', text: 'x'.repeat(20000) }] }, { name: 'B', lines: [{ char: 'Y', text: 'y'.repeat(20000) }] }], 'Z', 12000, 24000);
+    return [two.includes('project context limit'), two.includes('this side is incomplete'), two.length <= 24200];
+  })(), [true, true, true]);
 t('pickCarriedProject: keeps the project already on this filename; else a contributing candidate\'s; else empty (revision carryover must not drop the link — same bug class as genre)',
   [pickCarriedProject({ project: 'P' }, [{ project: 'Q' }]), pickCarriedProject(undefined, [{}, { project: 'Q' }]), pickCarriedProject(undefined, [{}])], ['P', 'Q', '']);
 t('computeSavedUpdate: saving lines preserves the project link (it rides along like genre)',

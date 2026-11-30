@@ -442,6 +442,7 @@
       <button class="ghost" onclick="copyWork()" title="Copy to clipboard">📋 Copy</button>
       <button class="ghost" onclick="downloadWorkMd()" title="Download as Markdown">⬇ Download .md</button>
       <button class="ghost" id="wk-redo" onclick="redoWork()" title="Ask for a fresh breakdown, keeping this thread">🔄 Redo</button>
+      <button class="ghost" id="wk-projctx" onclick="refreshProjectContext()" style="display:none" title="Send the other sides linked to this project into this thread, without wiping it">📁 Project context</button>
       <button class="ghost" onclick="resetWork()">↻ Start over</button>
       <span style="flex:1"></span>
       <span style="font-size:10px;color:var(--muted);align-self:center">Hover any block to edit ✏️</span>
@@ -938,14 +939,77 @@ function playingChars(lines){
   for(const l of lines||[]){if(l.isMine&&!l.cut){const c=cleanChar(l.char);if(c&&!out.includes(c))out.push(c);}}
   return out;
 }
-// The other sides' dialogue, capped per side, as background for the AI when she
-// works one side of a project (e.g. prepping Abby in November with the October
-// Charlotte sides as context). Empty string when there are no other sides.
-function projectDigest(scripts,exceptName,cap){
-  return (scripts||[]).filter(s=>s.name!==exceptName).map(s=>{
-    const text=(s.lines||[]).filter(l=>!l.cut).map(l=>`${cleanChar(l.char)}: ${l.text}`).join('\n');
-    return `— ${s.name}\n${text.length>cap?text.slice(0,cap)+'…':text}`;
-  }).filter(b=>b.split('\n').slice(1).join('').trim()).join('\n\n');
+// The other sides, as background for the AI when she works one side of a
+// project (e.g. prepping Abby in November with the October Charlotte sides as
+// context). Empty string when there are no other sides.
+//
+// Two things changed after the HATCH/RUONAN gap, both of which had quietly made
+// this context useless in practice:
+//  - ACTION IS INCLUDED. It used to be dialogue-only, so the material a horror
+//    side actually turns on (the syringe going into the coffee while Zoe's back
+//    is turned) never reached the model — it got who says what, not what's
+//    happening.
+//  - THE CAPS FIT A REAL SIDES PACKET. 2,500 chars a side cut a 9-page side off
+//    around scene 57, i.e. it dropped exactly the scenes the context was added
+//    for. 12,000 a side covers a normal packet whole; the project-wide cap
+//    (24,000) is what stops six linked feature scripts from turning every first
+//    message into a dollar. When either cap bites, the text SAYS SO, with how
+//    much was dropped — a silent '…' reads as "that's the whole side".
+function projectDigest(scripts,exceptName,cap,totalCap){
+  cap=cap||12000;totalCap=totalCap||24000;
+  let used=0;
+  const blocks=[];
+  for(const s of (scripts||[])){
+    if(s.name===exceptName)continue;
+    const parts=[];
+    for(const l of (s.lines||[])){
+      if(l.cut)continue;
+      const before=(l.before||'').trim();
+      if(before)parts.push(before);
+      const who=cleanChar(l.char),say=(l.text||'').trim();
+      if(who&&say)parts.push(`${who}: ${say}`);
+      else if(say)parts.push(say);
+      const after=(l.after||'').trim();
+      if(after)parts.push(after);
+    }
+    let text=parts.join('\n').trim();
+    if(!text)continue;
+    if(text.length>cap){
+      const dropped=text.length-cap;
+      text=text.slice(0,cap)+`\n…[CUT — only the first ${cap} characters of this side were sent; ${dropped} more were dropped]`;
+    }
+    const room=totalCap-used;
+    if(room<=0)break;
+    if(text.length>room){
+      text=text.slice(0,room)+'\n…[CUT — the project context limit for this message was reached; this side is incomplete]';
+    }
+    used+=text.length;
+    blocks.push(`— ${s.name}\n${text}`);
+  }
+  return blocks.join('\n\n');
+}
+// The <project> block for one side: the other sides linked to the same project,
+// labelled as background. Shared by the first message and the ↻ project-context
+// refresh, so a side linked AFTER a thread started can be folded into that
+// thread instead of only ever reaching a rebuilt one.
+function projectContextBlock(name){
+  const me=loadSaved().find(x=>x.name===name);
+  if(!me||!(me.project||'').trim())return '';
+  const members=loadSaved().filter(x=>x.project===me.project);
+  const digest=projectDigest(members,name);
+  const chars=projectCharacters(members).map(c=>c.sides>1?`${c.char} (${c.sides})`:c.char).join(', ');
+  const genre=projectGenre(members);
+  return `\n\n<project>\nProject: ${me.project}${genre?' · Genre: '+genre:''}\nCharacters across this project's sides: ${chars||'—'}\n${digest?'Other sides from this project (BACKGROUND ONLY — different scenes; never blend them into this scene\'s beats):\n'+digest:''}\n</project>`;
+}
+// What the refresh control reports before she taps it: how many other sides are
+// linked and how much text they actually send (after the caps), so "context
+// included" is a fact she can check rather than a promise.
+function projectContextInfo(name){
+  const me=loadSaved().find(x=>x.name===name);
+  if(!me||!(me.project||'').trim())return {project:'',sides:0,chars:0};
+  const members=loadSaved().filter(x=>x.project===me.project);
+  const others=members.filter(x=>x.name!==name&&(x.lines||[]).some(l=>!l.cut));
+  return {project:me.project,sides:others.length,chars:projectDigest(members,name).length};
 }
 // Same job as pickCarriedGenre, for the project link: revision carryover's
 // placeholder write would otherwise drop it too.
@@ -3529,6 +3593,9 @@ function renderThread(thread){
   out.innerHTML=msgs.map((m,i)=>{
     // Skip the auto-generated first user prompt (script + character context) — internal, not shown
     if(m.role==='user' && i===0) return '';
+    // A hidden turn (↻ project context folded into a thread that started before
+    // the sides were linked) — part of what the model reads, not part of the chat.
+    if(m.internal) return '';
     if(_editingIdx===i){
       return `<div class="wk-msg-a"><textarea class="wk-edit-ta" id="wk-edit-ta-${i}">${esc(m.content)}</textarea><div class="wk-edit-actions"><button class="wk-edit-save" onclick="saveEditMessage(${i})">✓ Save</button><button onclick="cancelEditMessage()">Cancel</button></div></div>`;
     }
@@ -3556,7 +3623,7 @@ function setWkTab(t){_wkTab=t;loadThread();}
 // because this branching is the easiest part of the page to break (e.g. a
 // Phase 2 button leaking into the coach chat, or a coach tab on a whole-script
 // run) and was only ever checked by hand (see test-scenes.mjs).
-function wkViewState(scene,tab,has,totalScenes){
+function wkViewState(scene,tab,has,totalScenes,projSides){
   const t=scene==='all'?'breakdown':tab; // coach questions + gut check are per-scene
   const coach=t==='coach',gut=t==='gut';
   return {
@@ -3567,6 +3634,10 @@ function wkViewState(scene,tab,has,totalScenes){
     setup:!has&&!coach,
     followup:has,secondary:has,
     phase2:!coach,redo:!coach,stumped:coach,
+    // ↻ project context only makes sense on a read she's already got, and only
+    // when another side is actually linked (a fresh thread gets it in its first
+    // message anyway; the coach tab has its own question round).
+    refreshProj:!coach&&!gut&&has&&(projSides||0)>0,
     goLabel:has?'SEND →':(coach?'ASK ME THE QUESTIONS':'BREAK IT DOWN'),
     genAll:scene==='all'&&has&&totalScenes>1,
   };
@@ -3765,7 +3836,10 @@ function loadThread(){
   const coachTab=scene!=='all'&&_wkTab==='coach';
   const chat=coachTab?(base&&base.coach):base;
   const has=!!(chat&&chat.messages&&chat.messages.length);
-  const v=wkViewState(scene,_wkTab,has,totalScenes);
+  // What the other linked sides would actually send — the ↻ Project context
+  // button is offered only when there is something to send, and says how much.
+  const proj=projectContextInfo(curName);
+  const v=wkViewState(scene,_wkTab,has,totalScenes,proj.sides);
   _wkTab=v.tab;
   const show=(id,on,disp)=>{const el=document.getElementById(id);if(el)el.style.display=on?(disp||'block'):'none';};
   const draft=(base&&base.draft)||{};
@@ -3780,6 +3854,13 @@ function loadThread(){
   document.getElementById('wk-msg').placeholder=v.tab==='coach'?'Answer one or all — or say you\'re stumped…':'Ask a follow-up — e.g. take me through beat 3, or start Phase 2…';
   show('wk-secondary',v.secondary,'flex');
   document.getElementById('wk-redo').style.display=v.redo?'':'none';
+  const pc=document.getElementById('wk-projctx');
+  if(pc){
+    pc.style.display=v.refreshProj?'':'none';
+    // The count is what will actually be sent (after the caps), not what's linked —
+    // "context included" has to be checkable, not a promise.
+    if(v.refreshProj)pc.textContent='📁 Project context ('+proj.sides+(proj.sides===1?' side':' sides')+' · '+(proj.chars>=1000?(proj.chars/1000).toFixed(1)+'k':proj.chars)+' chars)';
+  }
   document.getElementById('wk-stumped').style.display=v.stumped?'':'none';
   document.getElementById('wk-go').textContent=v.goLabel;
   document.getElementById('wk-status').textContent='';
@@ -3866,14 +3947,11 @@ function buildFirstMessage(scene,char,brk,inst){
   // standalone side tagged "Comedy" told the coach nothing — and the gated
   // comedy questions below could never fire on it.
   const ownGenre=(me&&(me.genre||'').trim())||'';
-  let projectBlock='';
-  if(me&&me.project){
-    const members=loadSaved().filter(x=>x.project===me.project);
-    const digest=projectDigest(members,curName,2500);
-    const chars=projectCharacters(members).map(c=>c.sides>1?`${c.char} (${c.sides})`:c.char).join(', ');
-    const genre=projectGenre(members);
-    projectBlock=`\n\n<project>\nProject: ${me.project}${genre?' · Genre: '+genre:''}\nCharacters across this project's sides: ${chars||'—'}\n${digest?'Other sides from this project (BACKGROUND ONLY — different scenes; never blend them into this scene\'s beats):\n'+digest:''}\n</project>`;
-  }
+  // If this script is one side of a project (e.g. prepping Abby in November
+  // with October's Charlotte sides), give the model the other sides as
+  // background — capped, and labelled so it never blends them into THIS scene.
+  // Built by projectContextBlock() so the ↻ refresh can send the same block.
+  const projectBlock=projectContextBlock(curName);
   return _header
     +(ownGenre?`\n\nThe actor tagged this script's genre: ${_escTags(ownGenre)}`:'')
     +(brk?`\n\n<breakdown>\n${_escTags(brk)}\n</breakdown>`:'')
@@ -3985,6 +4063,8 @@ const COACH_ASK_SUFFIX_OLD="\n\nAsk me the coach's questions — don't answer th
 // Sent with every coach reply (not stored): she has answered, so this is the
 // round where the coach gives its take. Skipped for the "I'm stumped" request.
 const COACH_TAKE_NUDGE="\n\n[Coach: I've answered. Per your instructions, now give me your take in plain prose — no numbered recap, no headers, no replaying the question list — on the answers that matter: what holds up, where you'd push back or add, pointing at lines. Then ask which one or two I should rethink. Don't answer the questions I skipped.]";
+// A hidden user turn queued for the next sendWork() — see refreshProjectContext().
+let _pendingInternal=null;
 async function sendWork(){
   const st=document.getElementById('wk-status');
   const scene=getWkScene(),char=document.getElementById('wk-char').value;
@@ -4017,7 +4097,13 @@ async function sendWork(){
       document.getElementById('wk-setup').style.display='none';
       document.getElementById('wk-followup').style.display='block';
     } else {
+      // A hidden turn queued by ↻ project context (see refreshProjectContext):
+      // pushed before the send so a thread that started BEFORE another side was
+      // linked can still be given it. It rides as a normal user message (the
+      // model must read it as her material), and renderThread skips it.
+      const pending=_pendingInternal||'';_pendingInternal=null;
       const msg=document.getElementById('wk-msg').value.trim();
+      if(pending)thread.messages.push({role:'user',content:pending,internal:true});
       // A retry after a failed send: the message was already pushed into the
       // thread and the input cleared before the call that failed, so an empty
       // box with a trailing user message means "resend what's there", not
@@ -4118,6 +4204,30 @@ function redoWork(){
     document.getElementById('wk-msg').value="Give me a completely fresh breakdown of this scene from scratch — my read has changed, don't just tweak the previous one.";
     sendWork();
   }
+}
+// Folds the project's OTHER sides into a thread that started before they were
+// linked. The <project> block only ever rides in a thread's first message, so
+// without this the only way to give an existing breakdown a newly uploaded side
+// was ↻ Reset scene work — which throws away the breakdown, the coach chat and
+// the whole cost of the earlier read. This appends one hidden turn (skipped by
+// renderThread) carrying the same block plus a re-read instruction, so the
+// history stays and the reply is a diff against it rather than a replacement.
+function refreshProjectContext(){
+  const scene=getWkScene(),char=document.getElementById('wk-char').value;
+  if(!char){alert('Pick the character first.');return;}
+  const thread=getWork(scene,char);
+  if(!thread||!thread.messages||!thread.messages.length){
+    alert('No breakdown on this scene yet — the other sides ride in the first message anyway. Just hit BREAK IT DOWN.');
+    return;
+  }
+  const block=projectContextBlock(curName);
+  if(!/\n— /.test(block)){
+    alert('No other side is sending anything for this project yet.\n\nAdd the PDF to the library and put the same project name on both scripts (the faint “project (optional)” line under each saved script).');
+    return;
+  }
+  _pendingInternal='PROJECT CONTEXT UPDATE — another side from this project has been linked since this thread started. Everything below is BACKGROUND ONLY: other scenes from the same project, never this scene\'s beats. Read it, then re-read the scene above with it in mind and answer in the same format you already used: what you now see in MY scene because of the partner\'s other scenes, what it confirms, what it contradicts, and what still stands.'
+    +block;
+  sendWork();
 }
 // Runs a full scene breakdown for every scene that doesn't already have one,
 // in sequence (clear progress, avoids rate-limit issues), reading the Story

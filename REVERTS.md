@@ -86,6 +86,38 @@ All of this is output-neutral: it cannot change a single word of a read.
 
 ---
 
+## 3b. Project context (the HATCH/RUONAN gap)
+
+**Where:** `index.html` → `projectDigest()` (search for `PROJECT CONTEXT` above it),
+`projectContextBlock()`, `projectContextInfo()`, `refreshProjectContext()` + the
+`📁 Project context` button in `#wk-secondary`, and `wkViewState().refreshProj`.
+
+**What changed (2026-11-30):** a side linked to a project gets the project's OTHER sides
+in its prompts. That existed, but was useless in practice:
+
+| | before | now |
+|---|---|---|
+| content | dialogue only | dialogue **+ action/direction** (`before`/`after`) |
+| per-side cap | 2,500 chars | **12,000** (a 9-page side arrives whole) |
+| project-wide cap | none | **24,000** chars, truncated side says so |
+| truncation | silent `…` | `…[CUT — only the first N characters …]` |
+| a side added later | only a rebuilt thread saw it | **📁 Project context** folds it into the existing thread |
+
+The button appends ONE hidden user turn (`{internal:true}`, skipped by `renderThread()`)
+carrying the same `<project>` block plus a re-read instruction, so the existing breakdown,
+coach chat and history stay — only the reply is new. Pinned in `test-scenes.mjs`
+("projectDigest: action/direction rides along", "arrives WHOLE", "says how much was
+dropped", "project-wide cap", "↻ Project context is offered only…").
+
+**To revert:** `git revert <this commit>`. The 2,500-char dialogue-only digest and the
+absence of the button come back; nothing else in the app depends on either.
+
+**Cost:** the digest rides only in a thread's FIRST message. A 9-page side ~2.4k tokens ≈
+**+0.4¢ per new thread** on gpt-4o (cached prefix halves it after turn 1). The button is
+one extra turn on a thread that already exists (~1–2¢), not a rebuild.
+
+---
+
 ## 4. How to check a revert actually took
 
 ```bash
