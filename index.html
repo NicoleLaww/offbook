@@ -1736,6 +1736,32 @@ dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');do
 let uploadRoute='paid';
 function setRoute(el){uploadRoute=el.dataset.route;document.querySelectorAll('.route-opt').forEach(o=>o.classList.toggle('on',o===el));updateRouteBadge();}
 
+// Two-column sides = one language per column (original left, translation
+// right), with a cue above each. Which one does she read? Ask once per upload —
+// guessing would parse the language she can't read and charge her for it. The
+// last answer is remembered only to LABEL the button, never to skip the
+// question: the same packet is bilingual for a reason, and the character she
+// reads may be in either language depending on the project.
+function askColumns(stats){
+  return new Promise(res=>{
+    const up=document.getElementById('upst');
+    let last='';
+    try{last=localStorage.getItem('offbook_sides_column')||'';}catch(e){}
+    const leftLbl=stats.leftCJK>stats.rightCJK?'Chinese — left column':'left column';
+    const rightLbl=stats.rightCJK>stats.leftCJK?'English — right column':'right column';
+    const tag=v=>last===v?' (last time)':'';
+    up.innerHTML=`These sides are <strong>two columns</strong> — a language on each side. `+
+      `Which one are you reading? `+
+      `<button class="ghost" id="col-left" style="margin:8px 6px 0">${leftLbl}${tag('left')}</button>`+
+      `<button class="ghost" id="col-right" style="margin:8px 6px 0">${rightLbl}${tag('right')}</button>`+
+      `<button class="ghost" id="col-both" style="margin:8px 6px 0">Both — don't split${tag('both')}</button>`;
+    const pick=v=>()=>{try{localStorage.setItem('offbook_sides_column',v);}catch(e){}res(v);};
+    document.getElementById('col-left').onclick=pick('left');
+    document.getElementById('col-right').onclick=pick('right');
+    document.getElementById('col-both').onclick=pick('both');
+  });
+}
+
 // Protected/scanned pages need vision OCR (the part that costs money). Ask first.
 function askOCR(n){
   return new Promise(res=>{
@@ -1797,12 +1823,35 @@ async function doPDF(file,opts){
     const fileHash=await hashFileBytes(fileBytes);
     const fileCached=await parseCacheGet('file:'+fileHash);
     let merged=null, reusedParse=false, failNote='';
-    if(fileCached&&Array.isArray(fileCached.merged)&&fileCached.merged.length){
+    // v2 records carry the column they were read in. Anything older predates
+    // two-column support, so on a bilingual file it may be the glued-together
+    // read — ignored rather than silently reused (unchanged pages still hit the
+    // per-page cache, so re-checking costs nothing).
+    if(fileCached&&fileCached.v===2&&Array.isArray(fileCached.merged)&&fileCached.merged.length){
       merged=fileCached.merged;
       reusedParse=true;
       document.getElementById('upst').innerHTML='<span class="spin"></span>Same file as last time — reusing the saved read, no AI calls…';
     } else {
-    const pages = await extractPDFPages(file,fileBytes);
+    let pages = await extractPDFPages(file,fileBytes);
+    // Two-column (bilingual) sides: one language per column. Ask which column
+    // she reads BEFORE any page is charged, then render only that column —
+    // shared action/slugline rows survive either choice. 'both' = old behaviour.
+    let column='both';
+    const colStats=columnStats(pages);
+    if(colStats.twoCol){
+      column=await askColumns(colStats);
+      if(column!=='both'){
+        const alt=await parseCacheGet('file:'+fileHash+':'+column);
+        if(alt&&alt.v===2&&Array.isArray(alt.merged)&&alt.merged.length){
+          merged=alt.merged;
+          reusedParse=true;
+          document.getElementById('upst').innerHTML='<span class="spin"></span>Same file, same column as last time — reusing the saved read, no AI calls…';
+        }
+      }
+    }
+    const fileKey='file:'+fileHash+(column!=='both'?':'+column:'');
+    if(!merged){
+    pages=pages.map(p=>({...p,text:renderPageText(p,column)}));
     let lines = [];
     const pageResults = new Array(pages.length).fill(null);
     const needOCR = [];
@@ -1903,7 +1952,8 @@ async function doPDF(file,opts){
     // Remember the whole file's read so the next upload of these exact bytes
     // costs nothing. Cached AFTER filtering/merging, so a cache hit lands on
     // exactly the same lines a fresh parse would have produced.
-    await parseCacheSet('file:'+fileHash,{merged,name:file.name});
+    await parseCacheSet(fileKey,{merged,name:file.name,column,v:2});
+    }
     }
 
     SL=merged.map((l,i)=>({...l,text:cleanText(l.text),before:cleanText(l.before||''),after:cleanText(l.after||''),id:i,isMine:false}));
@@ -2228,7 +2278,218 @@ async function parseCacheSet(key,rec){
     localStorage.setItem(PARSE_CACHE_KEYS,JSON.stringify(keys));
   }catch(e){ /* a cache that can't track its own keys still works — it just never evicts */ }
 }
-async function extractPDFPages(file,buf){
+// ===== BILINGUAL (TWO-COLUMN) SIDES =====
+// Casting sides for a bilingual shoot print the original language in the LEFT
+// column and the translation in the RIGHT, with the character cue printed once
+// above EACH column. Read row by row that becomes
+//   "为什么门锁了？打开，我要上厕所。            Open the door. Why is it"
+// and the parser then glues both languages into ONE line — her lines come back
+// with the Chinese in front of them, every cue appears twice, and the wrapped
+// continuation rows read as stage action. Verified on the HATCH/RUONAN sides.
+// Splitting each row at its OWN gutter fixes it without guessing at layout: a
+// row that leaves a real hole in the middle is two columns; a full-width action
+// line has no hole and stays whole.
+const COL_GAP_MIN=14;   // pt of whitespace that reads as a column gutter
+const COL_MIN_ROWS=3;   // bilingual rows on a page before it counts as two-column
+// CJK ideographs only — the label question is "is this side Chinese", not
+// "does it use full-width punctuation", so keep it narrow.
+const CJK_CHAR=/[\u3400-\u9fff\uf900-\ufaff]/g;
+// Pure: casting furniture that lives INSIDE the text layer but is not script —
+// the red START SC.1 / END SC.3 markers, "continue:", the "RUONAN 3/8" header, a
+// bare page number, "(MORE)". They sit between the two cues on a bilingual row,
+// so a survivor corrupts a character name ("LIN (O.S.)START SC.1").
+function isSidesFurniture(s,wholeRow){
+  const t=String(s||'').trim();
+  if(!t)return true;
+  if(/^(?:start|end)\s*sc\.?\s*\d*$/i.test(t))return true;
+  if(/^continue\s*:?$/i.test(t))return true;
+  if(/^\(\s*more\s*\)$/i.test(t))return true;
+  if(/^[\w'’ .-]{1,20}\s+\d+\s*\/\s*\d+$/.test(t))return true;   // "RUONAN 3/8"
+  // A page number only reads as furniture once the whole ROW is joined: per
+  // item, "40." arrives as "4","0","." — and "." is also every full stop
+  // in the script, so this rule must never run per item.
+  if(wholeRow&&/^[\d.\s]{1,8}$/.test(t))return true;
+  return false;
+}
+// Pure: the widest gap between items that straddles the middle of the page.
+// null when the row is one continuous run (a normal full-width line).
+function rowColumnGap(items,pageWidth){
+  const mid=pageWidth/2;
+  let best=null;
+  for(let i=1;i<items.length;i++){
+    const a=items[i-1],b=items[i];
+    const gap=b.x-(a.x+(a.w||0));
+    if(gap<COL_GAP_MIN)continue;
+    if(!(a.x<mid&&b.x>mid))continue;   // must straddle the middle, not a tab stop
+    if(!best||gap>best.gap)best={gap,left:a.x+(a.w||0),right:b.x};
+  }
+  return best;
+}
+// Pure: where the gutter is on a page, in page coordinates, or null when the
+// page reads as ONE column. Only rows that sit wholly inside one half are
+// evidence — a slugline or a long action line runs across the middle and would
+// otherwise erase the very gap we are looking for (pdf.js hands us one item per
+// GLYPH here, so glyph-to-glyph gaps say nothing; row extents do).
+function pageColumnBand(p){
+  const W=p.width||612;
+  const rows=p.rows.map(row=>({
+    row,
+    x0:Math.min(...row.map(it=>it.x)),
+    x1:Math.max(...row.map(it=>it.x+(it.w||0))),
+    t:joinRowItems(row),
+  })).filter(r=>r.t);
+  // 1) A page carrying ideographs: the gutter is the empty band between the CJK
+  //    column's right edge and the first Latin body row to its right (or the
+  //    mirror, if the original is the right-hand column). This is the case
+  //    casting actually sends — original left, translation right — and the
+  //    edges here are exact, not estimated.
+  const cjk=rows.filter(r=>(r.t.match(CJK_CHAR)||[]).length>0);
+  const cjkChars=cjk.reduce((a,r)=>a+(r.t.match(CJK_CHAR)||[]).length,0);
+  if(cjkChars>=8){
+    const cjkLeft=cjk.reduce((a,r)=>a+r.x0,0)/cjk.length<W/2;
+    const latin=rows.filter(r=>/[A-Za-z]/.test(r.t)&&!isCueRowText(r.t)&&(r.t.match(CJK_CHAR)||[]).length===0);
+    if(cjkLeft){
+      const edge=Math.max(...cjk.map(r=>r.x1));
+      const right=latin.filter(r=>r.x0>edge+1).sort((a,b)=>a.x0-b.x0);
+      if(right.length>=3&&right[0].x0-edge>=COL_GAP_MIN)return {start:edge,end:right[0].x0};
+    } else {
+      const edge=Math.min(...cjk.map(r=>r.x0));
+      const left=latin.filter(r=>r.x1<edge-1).sort((a,b)=>b.x1-a.x1);
+      if(left.length>=3&&edge-left[0].x1>=COL_GAP_MIN)return {start:left[0].x1,end:edge};
+    }
+    return null;
+  }
+  // 2) No ideographs (a Latin/Latin bilingual): bilingual sides print the cue
+  //    above EACH column, so a row holding two cues with a wide gap between them
+  //    marks the middle of the gutter. Best effort by design — there is no
+  //    content signal to confirm it.
+  const centers=[];
+  for(const r of rows){
+    const row=r.row;
+    if(row.length<2)continue;
+    const gap=rowColumnGap(row,W);
+    if(!gap||gap.gap<40)continue;
+    if(isCueRowText(joinRowItems(row.filter(it=>it.x+(it.w||0)<=gap.left+0.5)))&&
+       isCueRowText(joinRowItems(row.filter(it=>it.x>=gap.right-0.5)))){
+      centers.push((gap.left+gap.right)/2);
+    }
+  }
+  if(!centers.length)return null;
+  centers.sort((a,b)=>a-b);
+  const mid=centers[Math.floor(centers.length/2)];
+  const half=COL_GAP_MIN/2;
+  return {start:mid-half,end:mid+half};
+}// Pure: which column a whole row belongs to. 'shared' = it runs across the
+// gutter (full-width action, or a line with no translation twin).
+function rowSide(row,W,band){
+  const x0=Math.min(...row.map(it=>it.x));
+  const x1=Math.max(...row.map(it=>it.x+(it.w||0)));
+  if(x1<=band.start+1)return 'left';
+  if(x0>=band.end-1)return 'right';
+  return 'shared';
+}
+// Pure: does this row read as a character cue? (used to keep a cue with the
+// dialogue it introduces when the cue itself is printed left of the gutter)
+function isCueRowText(t){
+  const s=String(t||'').trim();
+  if(!s||s.length>45||/[a-z]/.test(s))return false;
+  return /[A-Z]/.test(s);
+}
+// Pure: which side of the gutter the ideographs (and so "the original") are on.
+// 'left'/'right' when one side is CJK and the other is not, null for a
+// Latin/Latin bilingual (English/French) where only geometry can decide.
+function pageCjkSide(p,band){
+  let L=0,R=0;
+  for(const row of p.rows){
+    const t=joinRowItems(row);
+    const n=(t.match(CJK_CHAR)||[]).length;
+    if(!n)continue;
+    const side=rowSide(row,p.width||612,band);
+    if(side==='left')L+=n; else if(side==='right')R+=n;
+  }
+  if(L>=8&&R===0)return 'left';
+  if(R>=8&&L===0)return 'right';
+  return null;
+}
+// Pure: page text for ONE column ('left'/'right') or both.
+//
+// Two passes. Cue rows are resolved first (they sit above each column and are
+// printed twice), then every other row is decided by CONTENT when one column is
+// CJK — geometry alone cannot tell a short flush-left action line ("unlock the
+// door.") from a left-column line, and dropping her action is worse than
+// keeping a translation. Rows that run across the gutter are always kept: they
+// are action, or a line of dialogue with no translation twin.
+function renderPageText(p,column){
+  const rows=p.rows, W=p.width||612;
+  if(column!=='left'&&column!=='right')return rows.map(r=>joinRowItems(r)).filter(Boolean).map(t=>t+'\n').join('');
+  const band=pageColumnBand(p);
+  if(!band)return rows.map(r=>joinRowItems(r)).filter(Boolean).map(t=>t+'\n').join('');
+  const cjkSide=pageCjkSide(p,band);
+  const keep=new Array(rows.length).fill(true);
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i], t=joinRowItems(row);
+    if(!t)continue;
+    if(isCueRowText(t))continue;                      // cues resolved below
+    const x0=Math.min(...row.map(it=>it.x));
+    const x1=Math.max(...row.map(it=>it.x+(it.w||0)));
+    if(x0<band.start-1&&x1>band.end+1){keep[i]=true;continue;}   // shared: action, or no twin
+    const side=rowSide(row,W,band);
+    const hasCjk=(t.match(CJK_CHAR)||[]).length>0;
+    if(cjkSide==='left'){
+      // Left of the gutter: ideographs are the left column's body, plain Latin
+      // there is a flush-left action line ("unlock the door.") and must survive
+      // either choice. Right of the gutter is only ever the other column.
+      keep[i]=side==='left'?((column==='left')||!hasCjk):(column==='right');
+    } else if(cjkSide==='right'){
+      keep[i]=side==='right'?((column==='right')||!hasCjk):(column==='left');
+    } else {
+      keep[i]=side===column;   // Latin/Latin: geometry is all there is
+    }
+  }
+  let out='';
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i], t=joinRowItems(row);
+    if(!t)continue;
+    let use=row;
+    if(isCueRowText(t)){
+      // The doubled cue: split at its own gap and keep the chosen side.
+      const gap=rowColumnGap(row,W);
+      if(gap){
+        const sub=column==='right'
+          ? row.filter(it=>it.x>=gap.right-0.5)
+          : row.filter(it=>it.x+(it.w||0)<=gap.left+0.5);
+        use=sub.length?sub:null;
+      } else if(rowSide(row,W,band)!==column&&rowSide(row,W,band)!=='shared'){
+        // A cue printed over a line with no translation twin sits left of the
+        // gutter but belongs to whatever follows — keep it with its dialogue.
+        let j=i+1;
+        while(j<rows.length&&isCueRowText(joinRowItems(rows[j])))j++;
+        use=(j<rows.length&&keep[j])?row:null;
+      }
+    } else if(!keep[i])use=null;
+    if(!use)continue;
+    const s=joinRowItems(use);
+    if(s)out+=s+'\n';
+  }
+  return out;
+}
+// Pure: is this file two-column at all, and which side is which language?
+// A single bilingual page is enough — page 1 of a sides packet is the
+// instructions sheet and has no gutter.
+function columnStats(pages){
+  let twoColPages=0,leftCJK=0,rightCJK=0;
+  for(const p of pages){
+    const band=pageColumnBand(p);
+    if(!band)continue;
+    twoColPages++;
+    // Only used to LABEL the two buttons ("Chinese — left column"); the actual
+    // split is decided per row by pageCjkSide() in renderPageText().
+    const side=pageCjkSide(p,band);
+    if(side==='left')leftCJK++;
+    else if(side==='right')rightCJK++;
+  }
+  return {twoCol:twoColPages>0,twoColPages,leftCJK,rightCJK};
+}async function extractPDFPages(file,buf){
   // Wait for pdfjs to be ready — with a hard timeout so a blocked/failed CDN
   // load can't leave the spinner spinning forever with no error.
   if(!window.pdfjsReady){
@@ -2247,23 +2508,32 @@ async function extractPDFPages(file,buf){
   for(let i=1;i<=pdf.numPages;i++){
     const page=await pdf.getPage(i);
     const content=await page.getTextContent();
-    // Group by Y to preserve line structure
-    const rows={};
+    const width=(page.view&&page.view[2])||612;
+    // Group by Y to preserve line structure. Rows are kept as ITEM lists, not
+    // joined text, so a two-column page can still be split by column afterwards
+    // (renderPageText) without re-reading the PDF.
+    const rowsByY={};
     for(const item of content.items){
+      if(!item.str||!item.str.trim())continue;
+      // Rotated text is the vertical "Sides by Breakdown Services" watermark.
+      if(Math.abs(item.transform[1])>0.01||Math.abs(item.transform[2])>0.01)continue;
+      if(isSidesFurniture(item.str))continue;
       const y=Math.round(item.transform[5]);
-      if(!rows[y])rows[y]=[];
-      rows[y].push({x:item.transform[4],w:item.width,s:item.str});
+      if(!rowsByY[y])rowsByY[y]=[];
+      rowsByY[y].push({x:item.transform[4],w:item.width,s:item.str});
     }
-    const ys=Object.keys(rows).map(Number).sort((a,b)=>b-a);
-    let text='';
-    for(const y of ys){
-      const row=joinRowItems(rows[y].sort((a,b)=>a.x-b.x));
-      if(row)text+=row+'\n';
-    }
-    pages.push({num:i,text,page});
+    const ys=Object.keys(rowsByY).map(Number).sort((a,b)=>b-a);
+    const rows=ys.map(y=>rowsByY[y].sort((a,b)=>a.x-b.x));
+    // Furniture is only recognisable once a row is JOINED — pdf.js hands us one
+    // item per glyph here, so "57." arrives as three separate items.
+    pages.push({num:i,width,page,rows:rows.filter(r=>!isSidesFurniture(joinRowItems(r),true))});
   }
+  for(const p of pages)p.text=renderPageText(p,'both');
   return pages;
 }
+// Dev hook: this file is an ES module, so the live checks (headless Chrome over
+// CDP) can't reach these by name. Nothing in the app reads it.
+window.__offbookPDF={extractPDFPages,renderPageText,columnStats,pageColumnBand,rowSide,pageCjkSide,isSidesFurniture,rowColumnGap};
 
 // Render a PDF page to a JPEG data URL so GPT-4o vision can OCR scanned pages.
 async function pageToImage(page){

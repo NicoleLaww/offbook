@@ -118,6 +118,70 @@ one extra turn on a thread that already exists (~1–2¢), not a rebuild.
 
 ---
 
+## 3c. Two-column (bilingual) sides — the column question
+
+**Where:** `index.html` → the `BILINGUAL (TWO-COLUMN) SIDES` banner above
+`extractPDFPages()`: `COL_GAP_MIN`, `COL_MIN_ROWS`, `CJK_CHAR`, `isSidesFurniture()`,
+`rowColumnGap()`, `pageColumnBand()`, `rowSide()`, `isCueRowText()`, `pageCjkSide()`,
+`renderPageText()`, `columnStats()`; `askColumns()` beside `askOCR()`; and the column
+branch in `doPDF()`.
+
+**What changed (2026-12-04):** casting sides for a bilingual shoot (HATCH/RUONAN — Chinese
+left, English right, a cue above each, plus red `START SC.2` / `END SC.2` markers) used to
+parse as garbage. `extractPDFPages` joined each row left-to-right, so a row became
+`为什么门锁了？打开，我要上厕所。        Open the door. Why is it`, and the parser glued the
+two languages into one line, doubled every cue and read the wrapped continuation rows as
+stage action. OCR did not help — the page has a real text layer, so vision re-read the same
+two columns as an image.
+
+| | before | now |
+|---|---|---|
+| a bilingual page | both languages in one line | split at the gutter, only the column she reads is kept |
+| which column | n/a | **asked once per upload** (`Chinese — left column` / `English — right column` / `Both`) |
+| direction markers, `RUONAN 3/8`, `57.`, `(MORE)` | fed to the parser | dropped by `isSidesFurniture()` |
+| vertical watermark | read as a row | dropped (rotated transform) |
+| file-level parse cache | key `file:<sha>` | `file:<sha>` or `file:<sha>:<column>`, records `v:2` |
+
+**How the split works** (it took four wrong versions; don't "simplify" it back):
+
+- **pdf.js hands us one item per GLYPH on these sides**, so gaps between items mean nothing.
+  Row extents do: the gutter is computed from ROW edges, not item edges.
+- With ideographs on the page, the gutter is **exact**: `pageColumnBand()` puts it between the
+  CJK column's right edge and the first Latin body row to its right (mirrored when the CJK is
+  the right-hand column), requiring ≥3 such rows and `≥ COL_GAP_MIN` of space.
+- Rows crossing the gutter are `shared` and always kept — full-width action, and a line of
+  dialogue with no translation twin (RUONAN's centred lines on this page), which also keeps
+  its cue via the "cue follows its dialogue" rule.
+- A row strictly LEFT of the gutter that is plain Latin is a flush-left action line
+  (`unlock the door.`), **not** the other column — so the content check only drops CJK rows on
+  the CJK side. Classifying purely by x drops her action; classifying purely by language keeps
+  the translation.
+- A Latin/Latin bilingual (English/French) has no content signal: the doubled cue row marks
+  the gutter, best effort by design.
+- **`isSidesFurniture` must never run per item**: `40.` arrives as `4`,`0`,`.` and `.` is every
+  full stop in the script — one version ate all of them. Page-number matching is row-level only
+  (`isSidesFurniture(s,true)`).
+
+`v:2` on the cache record means a pre-change entry is **ignored** rather than reused on a
+bilingual file (unchanged pages still hit the per-page `pt:`/`po:` cache, so re-checking is
+free). Pinned in `test-scenes.mjs` — `isSidesFurniture`, `rowColumnGap`, `pageColumnBand`,
+`pageCjkSide`, `renderPageText`, `columnStats`, 20 assertions incl. the false-positive cases
+(an ordinary one-column script must never trigger the question).
+
+**Verified live** (headless Chrome + CDP, no API spend): the `right` read of the original
+HATCH/RUONAN PDF is word-for-word identical to the hand-rebuilt clean script; the `left` read
+keeps the Chinese and her English lines that have no twin; `2026-11-27 ZOE sides.pdf` gets the
+question on its one bilingual page only; a plain script gets none.
+
+**To revert:** `git revert <this commit>`. Both columns come back glued together and the
+column question disappears; nothing else in the app depends on any of it. Scripts she already
+saved keep their lines — a revert only changes what the NEXT upload does.
+
+**Cost:** zero extra API calls. The question is asked before any page is charged, and the
+split only reduces the text sent to the parser.
+
+---
+
 ## 4. How to check a revert actually took
 
 ```bash

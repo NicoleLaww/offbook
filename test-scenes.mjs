@@ -149,6 +149,17 @@ const scope = new Function(`
   ${extractConst('MODEL_PROFILE_DEFAULT')}
   ${extractFn('cheapFlagForProfile')}
   ${extractFn('joinRowItems')}
+  ${extractConst('COL_GAP_MIN')}
+  ${extractConst('COL_MIN_ROWS')}
+  ${extractConst('CJK_CHAR')}
+  ${extractFn('isSidesFurniture')}
+  ${extractFn('rowColumnGap')}
+  ${extractFn('pageColumnBand')}
+  ${extractFn('rowSide')}
+  ${extractFn('isCueRowText')}
+  ${extractFn('pageCjkSide')}
+  ${extractFn('renderPageText')}
+  ${extractFn('columnStats')}
   ${extractFn('cleanPageText')}
   ${extractFn('isSlugline')}
   ${extractFn('sceneNumFromHeading')}
@@ -174,9 +185,9 @@ const scope = new Function(`
   ${extractFn('setWork')}
   ${extractFn('wkChat')}
   ${extractFn('saveChat')}
-  return { COACH_ASK_SUFFIX, COACH_ASK_SUFFIX_OLD, COACH_TAKE_NUDGE, hasScriptQuote, QUOTE_GATE_RETRY, PREP_FIELDS, ADMIN_ITEMS, prepGaps, adminGaps, prepDigest, norm, cleanChar, sceneFingerprint, findMergeCandidate, computeSavedUpdate, sceneTokens, bestFuzzySceneMatch, carryLineFlags, isOverloadMsg, isQuotaMsg, nextRetryDecision, FREE_RETRY_BACKOFF, recomputeScenes, setSL: v => SL = v, getSL: () => SL, checklistCount, genreCounts, pickCarriedGenre, cleanGemErr, parsePretakeReply, threadAfterBreakdownReset, wkViewState, looksLikeUnsplitScenes, parseSceneBreaks, parseCoachQuestions, buildCoachAnswerMessage, charKey, roleOptions, sideLabelFromFilename, commonNamePrefix, projectCharacters, projectGenre, projectNames, playingChars, projectDigest, pickCarriedProject, joinRowItems, cleanPageText, isSlugline, filterHeadings, sceneNumFromHeading, stripSceneNum, scriptSceneFor, extractCompassOffer, wkChat, saveChat, setWork, getScriptRoute, getWork, currentSceneLines, groupBlocks, blockText, sceneText, logGroupKey, setScriptsCache: v => _scriptsCache = v, setCurName: v => curName = v, setWkTab: v => _wkTab = v, getScriptsCache: () => _scriptsCache, setSessionWork: v => _sessionWork = v, setSceneFilter: v => _sceneFilter = v, setLogView: v => _logView = v, hashStr, priceFor, costOfCall, usageCost, fmtUsd, ocrEstimateCents, workAfterSceneWorkReset, costAdd, MODEL_PROFILE_DEFAULT, cheapFlagForProfile };
+  return { COACH_ASK_SUFFIX, COACH_ASK_SUFFIX_OLD, COACH_TAKE_NUDGE, hasScriptQuote, QUOTE_GATE_RETRY, PREP_FIELDS, ADMIN_ITEMS, prepGaps, adminGaps, prepDigest, norm, cleanChar, sceneFingerprint, findMergeCandidate, computeSavedUpdate, sceneTokens, bestFuzzySceneMatch, carryLineFlags, isOverloadMsg, isQuotaMsg, nextRetryDecision, FREE_RETRY_BACKOFF, recomputeScenes, setSL: v => SL = v, getSL: () => SL, checklistCount, genreCounts, pickCarriedGenre, cleanGemErr, parsePretakeReply, threadAfterBreakdownReset, wkViewState, looksLikeUnsplitScenes, parseSceneBreaks, parseCoachQuestions, buildCoachAnswerMessage, charKey, roleOptions, sideLabelFromFilename, commonNamePrefix, projectCharacters, projectGenre, projectNames, playingChars, projectDigest, pickCarriedProject, joinRowItems, isSidesFurniture, rowColumnGap, pageColumnBand, rowSide, isCueRowText, pageCjkSide, renderPageText, columnStats, cleanPageText, isSlugline, filterHeadings, sceneNumFromHeading, stripSceneNum, scriptSceneFor, extractCompassOffer, wkChat, saveChat, setWork, getScriptRoute, getWork, currentSceneLines, groupBlocks, blockText, sceneText, logGroupKey, setScriptsCache: v => _scriptsCache = v, setCurName: v => curName = v, setWkTab: v => _wkTab = v, getScriptsCache: () => _scriptsCache, setSessionWork: v => _sessionWork = v, setSceneFilter: v => _sceneFilter = v, setLogView: v => _logView = v, hashStr, priceFor, costOfCall, usageCost, fmtUsd, ocrEstimateCents, workAfterSceneWorkReset, costAdd, MODEL_PROFILE_DEFAULT, cheapFlagForProfile };
 `)();
-const { COACH_ASK_SUFFIX, COACH_ASK_SUFFIX_OLD, COACH_TAKE_NUDGE, hasScriptQuote, QUOTE_GATE_RETRY, PREP_FIELDS, ADMIN_ITEMS, prepGaps, adminGaps, prepDigest, cleanChar, sceneFingerprint, findMergeCandidate, computeSavedUpdate, sceneTokens, bestFuzzySceneMatch, carryLineFlags, isOverloadMsg, isQuotaMsg, nextRetryDecision, FREE_RETRY_BACKOFF, setSL, getSL, recomputeScenes, checklistCount, genreCounts, pickCarriedGenre, cleanGemErr, parsePretakeReply, threadAfterBreakdownReset, wkViewState, looksLikeUnsplitScenes, parseSceneBreaks, parseCoachQuestions, buildCoachAnswerMessage, charKey, roleOptions, sideLabelFromFilename, commonNamePrefix, projectCharacters, projectGenre, projectNames, playingChars, projectDigest, pickCarriedProject, joinRowItems, cleanPageText, isSlugline, filterHeadings, sceneNumFromHeading, stripSceneNum, scriptSceneFor, extractCompassOffer, wkChat, saveChat, setWork, getScriptRoute, getWork, currentSceneLines, groupBlocks, blockText, sceneText, logGroupKey, setScriptsCache, setCurName, setWkTab, getScriptsCache, setSessionWork, setSceneFilter, setLogView, hashStr, priceFor, costOfCall, usageCost, fmtUsd, ocrEstimateCents, workAfterSceneWorkReset, costAdd, MODEL_PROFILE_DEFAULT, cheapFlagForProfile } = scope;
+const { COACH_ASK_SUFFIX, COACH_ASK_SUFFIX_OLD, COACH_TAKE_NUDGE, hasScriptQuote, QUOTE_GATE_RETRY, PREP_FIELDS, ADMIN_ITEMS, prepGaps, adminGaps, prepDigest, cleanChar, sceneFingerprint, findMergeCandidate, computeSavedUpdate, sceneTokens, bestFuzzySceneMatch, carryLineFlags, isOverloadMsg, isQuotaMsg, nextRetryDecision, FREE_RETRY_BACKOFF, setSL, getSL, recomputeScenes, checklistCount, genreCounts, pickCarriedGenre, cleanGemErr, parsePretakeReply, threadAfterBreakdownReset, wkViewState, looksLikeUnsplitScenes, parseSceneBreaks, parseCoachQuestions, buildCoachAnswerMessage, charKey, roleOptions, sideLabelFromFilename, commonNamePrefix, projectCharacters, projectGenre, projectNames, playingChars, projectDigest, pickCarriedProject, joinRowItems, isSidesFurniture, rowColumnGap, pageColumnBand, rowSide, isCueRowText, pageCjkSide, renderPageText, columnStats, cleanPageText, isSlugline, filterHeadings, sceneNumFromHeading, stripSceneNum, scriptSceneFor, extractCompassOffer, wkChat, saveChat, setWork, getScriptRoute, getWork, currentSceneLines, groupBlocks, blockText, sceneText, logGroupKey, setScriptsCache, setCurName, setWkTab, getScriptsCache, setSessionWork, setSceneFilter, setLogView, hashStr, priceFor, costOfCall, usageCost, fmtUsd, ocrEstimateCents, workAfterSceneWorkReset, costAdd, MODEL_PROFILE_DEFAULT, cheapFlagForProfile } = scope;
 
 let pass = 0, fail = 0;
 function t(desc, actual, expected) {
@@ -889,6 +900,89 @@ t('cleanPageText: leaves a numeric dialogue line in the middle of the page alone
   cleanPageText('A\nB\nC\nCHARLOTTE\n3.\nD\nE\nF'), 'A\nB\nC\nCHARLOTTE\n3.\nD\nE\nF');
 t('cleanPageText: a character cue that merely contains CONT’D is left to cleanChar, not deleted',
   cleanPageText('ABBY (CONT’D)\nHi.'), 'ABBY (CONT’D)\nHi.');
+
+// --- two-column (bilingual) sides: HATCH/RUONAN arrive as Chinese in the left
+// column, English in the right, a cue above each, plus red START/END SC markers.
+// Row-by-row that glues the two languages into one line, so a page is split at
+// its gutter and only the column she reads is kept. ---
+t('isSidesFurniture: the red START/END SC markers, continue:, (MORE) are not script',
+  ['START SC.1', 'END SC.3', 'start sc 2', 'continue:', '(MORE)'].map(x=>isSidesFurniture(x)),
+  [true, true, true, true, true]);
+t('isSidesFurniture: the "RUONAN 3/8" header is not script',
+  ['RUONAN 3/8', '  '].map(x=>isSidesFurniture(x)), [true, true]);
+t('isSidesFurniture: a page number is only furniture as a WHOLE ROW',
+  [isSidesFurniture('57.',true), isSidesFurniture('57.',false)], [true, false]);
+t('isSidesFurniture: a lone "." glyph is punctuation, never furniture (it ate every full stop once)',
+  isSidesFurniture('.'), false);
+t('isSidesFurniture: real script — a cue and a line of dialogue — is left alone',
+  ['LIN (O.S.)', 'Open the door. Why is it', 'A beat.', 'INT. CHINESE APARTMENT'].map(x=>isSidesFurniture(x)),
+  [false, false, false, false]);
+
+const twoColRow = () => [
+  { x: 108, w: 192, s: '为什么门锁了？打开，我要上厕所。' },
+  { x: 332, w: 175, s: 'Open the door. Why is it locked? Open it. I need to use the toilet.' },
+];
+t('rowColumnGap: a bilingual row reports the gap between its two columns',
+  rowColumnGap(twoColRow(), 612), { gap: 32, left: 300, right: 332 });
+t('rowColumnGap: a full-width action row has one item and no gutter', rowColumnGap([{ x: 108, w: 434, s: 'RUONAN sinks into the tub.' }], 612), null);
+t('rowColumnGap: a normal single-column dialogue row (one run) has no gutter',
+  rowColumnGap([{ x: 180, w: 238, s: 'It was locked on its own.' }], 612), null);
+t('rowColumnGap: a word gap that does not straddle the page middle is not a gutter',
+  rowColumnGap([{ x: 108, w: 92, s: 'RATTLE.' }, { x: 216, w: 120, s: 'The doorknob jerks.' }], 612), null);
+t('rowColumnGap: touching columns (gap under COL_GAP_MIN) stay one run — no silent split',
+  rowColumnGap([{ x: 108, w: 200, s: '中文' }, { x: 316, w: 100, s: 'English' }], 612), null);
+
+// A bilingual page, shaped like the real HATCH sides: full-width action, a cue
+// printed above EACH column, ideographs left, English right, and a flush-left
+// action line that is short enough to look like a left-column row.
+const biPage = () => ({ width: 612, rows: [
+  [{ x: 108, w: 322, s: 'INT. CHINESE APARTMENT - BATHROOM - LATE NIGHT' }],
+  [{ x: 108, w: 434, s: 'RUONAN sinks deep into the tub, only her nose above water.' }],
+  [{ x: 176, w: 70, s: 'LIN (O.S.)' }, { x: 400, w: 70, s: 'LIN (O.S.)' }],
+  [{ x: 108, w: 192, s: '为什么门锁了？打开，我要上厕所。' }],
+  [{ x: 332, w: 175, s: 'Open the door. Why is it' }],
+  [{ x: 332, w: 182, s: 'locked? Open it. I need to' }],
+  [{ x: 332, w: 105, s: 'use the toilet.' }],
+  [{ x: 108, w: 112, s: 'unlock the door.' }],
+  [{ x: 252, w: 42, s: 'RUONAN' }],
+  [{ x: 180, w: 175, s: 'It was locked on its own.' }],
+] });
+t('pageColumnBand: the gutter sits between the ideograph column and the Latin column',
+  pageColumnBand(biPage()), { start: 300, end: 332 });
+t('pageCjkSide: the CJK column is named so the buttons can be labelled',
+  pageCjkSide(biPage(), pageColumnBand(biPage())), 'left');
+t('renderPageText right: keeps the English line once, drops the ideographs, keeps every action line',
+  renderPageText(biPage(), 'right'),
+  'INT. CHINESE APARTMENT - BATHROOM - LATE NIGHT\nRUONAN sinks deep into the tub, only her nose above water.\n'+
+  'LIN (O.S.)\nOpen the door. Why is it\nlocked? Open it. I need to\nuse the toilet.\nunlock the door.\n'+
+  'RUONAN\nIt was locked on its own.\n');
+t('renderPageText left: the mirror — ideographs kept, the English translation column dropped',
+  renderPageText(biPage(), 'left'),
+  'INT. CHINESE APARTMENT - BATHROOM - LATE NIGHT\nRUONAN sinks deep into the tub, only her nose above water.\n'+
+  'LIN (O.S.)\n为什么门锁了？打开，我要上厕所。\nunlock the door.\nRUONAN\nIt was locked on its own.\n');
+t('renderPageText both: unchanged behaviour — doubled cue, both languages',
+  renderPageText(biPage(), 'both').split('\n')[2], 'LIN (O.S.) LIN (O.S.)');
+t('renderPageText: a flush-left action line is never dropped as the other column',
+  renderPageText(biPage(), 'right').includes('unlock the door.'), true);
+t('renderPageText: a line with no translation twin keeps its cue (RUONAN is centred, left of the gutter)',
+  renderPageText(biPage(), 'right').includes('RUONAN\nIt was locked on its own.'), true);
+
+const oneCol = () => ({ width: 612, rows: [
+  [{ x: 108, w: 322, s: 'INT. KITCHEN - NIGHT' }],
+  [{ x: 108, w: 434, s: 'She pours the coffee and waits.' }],
+  [{ x: 266, w: 60, s: 'ABBY' }],
+  [{ x: 180, w: 238, s: 'You took your time.' }],
+  [{ x: 108, w: 150, s: 'A beat.' }],
+  [{ x: 266, w: 60, s: 'LIAM' }],
+  [{ x: 180, w: 200, s: 'The traffic was a war.' }],
+] });
+t('pageColumnBand: an ordinary one-column script has no gutter (no question asked on every upload)',
+  pageColumnBand(oneCol()), null);
+t('columnStats: bilingual pages are flagged; a plain script is not',
+  [columnStats([biPage()]).twoCol, columnStats([oneCol()]).twoCol, columnStats([oneCol()]).twoColPages],
+  [true, false, 0]);
+t('columnStats: the CJK side is reported once per bilingual page',
+  [columnStats([biPage()]).leftCJK, columnStats([biPage()]).rightCJK], [1, 0]);
 
 // --- isSlugline()/filterHeadings(): on that same side the AI turned ONE scene
 // into THREE by flagging "(CONT'D)" and repeating the slugline on page 2. ---
